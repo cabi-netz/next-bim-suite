@@ -1,0 +1,70 @@
+name: PR Sicherheits-Check
+
+on:
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  security-check:
+    name: Sicherheits- & Secret-Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Prüfen, dass keine .env- oder Schlüsseldateien im Repo liegen
+        run: |
+          FORBIDDEN=$(git ls-files | grep -E '(^|/)\.env($|\.)|\.(pem|key|p12|pfx|secret|secrets)$|credentials.*\.json$' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$FORBIDDEN" ]; then
+            echo "::error::Verbotene Geheim- oder Schlüsseldatei im Repository gefunden:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+          echo "OK: Keine .env- oder Schlüsseldateien im Repo gefunden."
+
+      - name: PR-Änderungen auf typische API-Keys & Tokens prüfen
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          PATTERN='(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+          ADDED_LINES=$(git diff -U0 "origin/$BASE_REF...HEAD" -- . ':(exclude).github/workflows/pr-check.yml' ':(exclude).env.example' | grep -E '^\+' | grep -vE '^\+\+\+' || true)
+          if echo "$ADDED_LINES" | grep -qE "$PATTERN"; then
+            echo "::error::Mögliches Geheimnis (API-Key, Token oder Private Key) in den PR-Änderungen entdeckt!"
+            echo "Bitte entferne den Wert aus dem Code, nutze .env und rotiere den Schlüssel, falls er echt war."
+            exit 1
+          fi
+          echo "OK: Keine offensichtlichen Secrets im PR-Diff gefunden."
+
+  # ===========================================================================
+  # OPTIONAL FÜR SPÄTER: Automatische Projekt-Tests aktivieren
+  # Entferne einfach die führenden "# " beim passenden Block (Node.js ODER Python).
+  # ===========================================================================
+
+  # tests-node:
+  #   name: Node.js Tests
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     - uses: actions/setup-node@v7
+  #       with:
+  #         node-version: 22
+  #         cache: npm
+  #     - run: npm ci
+  #     - run: npm test
+
+  # tests-python:
+  #   name: Python Tests
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     - uses: actions/setup-python@v7
+  #       with:
+  #         python-version: "3.12"
+  #     - run: pip install -r requirements.txt
+  #     - run: pytest
