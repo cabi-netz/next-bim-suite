@@ -4,23 +4,27 @@
 
 ---
 
-## 27.12.2026: Stufe 1 abgeschlossen – Vollanalyse, Experten-Interview & konsolidierte Basis
+## 27.12.2026 (Update): Konsistenz-Review (`R-01` bis `R-26`) durchgeführt & vollständig in `docs/` eingearbeitet
 
-- **Stand (`feat/architektur-prototyp` / `main`):** `main` unverändert auf Projektstart (`4a488f0`); auf dem neuen Feature-Branch `feat/architektur-prototyp` liegt die vollständige, widerspruchsfreie Architektur-Ausgangsbasis (`docs/BASELINE.md` + `docs/CONTEXT.md`) bereit *(Live-Release: noch keines, Vor-Prototyp `v0.0.0`)*.
+- **Stand (`feat/architektur-prototyp` / `main`):** `main` unverändert auf Projektstart (`4a488f0`); auf `feat/architektur-prototyp` sind [BASELINE.md](BASELINE.md) und [CONTEXT.md](CONTEXT.md) um alle 26 Befunde des strukturierten Konsistenz- und Inhalts-Reviews bereinigt und geschärft *(Live-Release: noch keines, Vor-Prototyp `v0.0.0`)*.
 - **Gemacht:**
-  - Alle validen Quellen in `res/` vollständig ausgewertet (`BimCore_Vision-Konsolidierung_261120.docx`, `UseCases.xlsx` [aktueller 1-Blatt-Stand mit 25 Use Cases inkl. ausgeblendeter MVP-Zeilen], `BimCore-Module.jpg`, `BimCore-Kernprozesse.jpg`) und sauber von der veralteten Referenz `BimCore_Architektur_261127_1500.html` abgegrenzt.
-  - Strukturiertes Experten-Interview über alle 5 Entscheidungsblöcke + 5 vertiefende Nachklärungen (Miro-Interpretation, Einzel-Auflösung aller 6 Konflikte/Lücken, Risiko-Reduzierung über Beispiel-Szenarien, Klick-Dummies, Dual-Mode Web-Hosting + lokal) durchgeführt.
-  - [BASELINE.md](BASELINE.md) als selbsttragende Single Source of Truth (anonymisiert, ohne echte Personennamen aus `res/`) erstellt und [CONTEXT.md](CONTEXT.md) verbindlich ausgefüllt.
+  - Strukturiertes Review gegen die Rohtexte von `.docx`/`.xlsx`, die Miro-Skizzen und alle Interview-Festlegungen durchgeführt (`26 Befunde`: 2 kritisch, 6 hoch, 12 mittel, 6 niedrig — Korrektur der früheren ungeprüften Behauptung aus dem Erstentwurf, `R-24`).
+  - Alle 7 offenen Architekturentscheidungen mit dem Product Owner geklärt (`E-15` bis `E-21`) und zusammen mit den 19 direkten Korrekturen in [BASELINE.md](BASELINE.md) und [CONTEXT.md](CONTEXT.md) eingearbeitet:
+    - *Lizenz- & Stack-Bereinigung (`R-01`, `R-02`, `R-05`, `R-22`):* AGPL-Konflikt behoben (`StoragePort`-Adapter auf Docker-Volume lokal/VPS → Managed EU-S3 im Ausbau statt eines AGPL-Object-Stores; **Valkey** [`BSD-3-Clause`] als alleiniger Queue-/Cache-Server; **Polars** als alleinige primäre Tabular-Engine); LGPL/MPL-Verbreitungspflichten für Self-Hosting & Frontend rechtlich präzise von Prozessisolation (Crash-Schutz) getrennt.
+    - *Regel-IR, IDS & Geometrie-Wahrheit (`R-03`, `R-12`, `R-13`, `E-16`):* JSON-Regel-IR explizit als Obermenge (Semantik **und** Geometrie) definiert, hybriden IDS-Pfad (`IDS → Regel-IR` für Sekunden-Läufe auf `L1/L2` + `ifctester` auf In-Memory-gepatchtem IFC) verankert, `L0 Raw` strikt unverändert gehalten (`L0n`-Transformationssicht separat) und Server-`IfcOpenShell/OCCT` als Single Geometry Truth (liefert Viewer-Meshes) festgelegt.
+    - *Security, Datenschutz, Determinismus & Delta (`R-04`, `R-06`–`R-08`, `R-14`, `R-15`, `E-17`):* MCP-Server im Prototyp rein tool-intern (`AI-Wizard`), KI-Policy-Matrix, lokal gepinntes Basis-Wörterbuch für Offline-Modus, Prompt-Injection- & Upload-Limits, Mandanten-Isolation über alle Speicher (`StoragePort`-Namespaces + RLS), prüfbarer Determinismus-Vertrag sowie vollständiges Snapshot-Manifest, stabile `virt_`-Hash-IDs und 2-Schritt-Delta (`CAD vs. Regel`).
+    - *Fachlicher Zuschnitt & Governance (`R-09`–`R-11`, `R-16`–`R-21`, `R-23`, `R-25`, `R-26`, `E-18`–`E-21`):* 5 LBO/B-Plan-Regeln exakt auf `UC-06` zugeschnitten (inkl. Hanglagen-Z-Raycast auf `IfcSite` + Referenzkoten-Fallback), **volle DIN 277:2021-08** (`BGF, KGF, NRF` nach `Regelfall/Sonderfall`, modellseitige BGF-Objekte + `KGF = BGF − NRF`), orthogonale 2×2-Projektmatrix (`Single/Multi` × `Schnellstart/Governance`), Meilenstein-/Liefermatrix-Entitäten, 7 ergänzte `.docx`-Anforderungen im Kern, realistische NFR-Trennung (Semantik vs. Geometrie) + Hardware-Profile, stabile IDs `UC-01`..`UC-25` mit `xlsx`-Zeile & `res/`-SHA-256-Tabelle, korrigiertes Mermaid-Diagramm sowie Pflicht-ADRs für AuthN & DSGVO in Stufe 2.
 - **Geprüft:**
-  - Widerspruchsfreiheit zwischen `docs/BASELINE.md`, `docs/CONTEXT.md` und allen Interview-Entscheidungen verifiziert.
-  - Datenschutz- & Secret-Check durchgeführt (keine echten Personennamen aus `res/`, keine `.env`/Secrets, nur geplante Doku-Dateien im Diff).
-  - **Noch nicht geprüft:** Noch kein Anwendungscode/Tests vorhanden; die lokalen, uncommitteten Änderungen in `AGENTS.md` (Vorlage `v1.2.0`) wurden bewusst nicht in diesen Branch committet und liegen noch separat im Working Tree.
-- **Entschieden (Kernpunkte – vollständig in `docs/BASELINE.md` Kap. 6):**
-  - *Scope:* Voll-MVP (6 MVP-Use-Cases aus `UseCases.xlsx` + 4 Anreicherungsstufen + Node-Editor + OpenCDE + 4-Stufen-Issue-Lifecycle + Delta + PDF/Excel/BCF + KI-Assistent via MCP) mit gezielten **Beispiel-Szenarien** für die komplexesten Bausteine (2-Modell-Hard-Clash, generische Extrusions-/Offset-Typen, Wand↔Raum-Kontaktfläche, 5 einfache LBO-Regeln, schema-erhaltender MVD-Export, kuratierter Node-Editor, OpenCDE-Mock-Server) und **4 Klick-Dummies** (GAEB/AVA, CAD-Plugin-Preview, Migrations-Wizard/`.cset`-Tab, In-App-Notifications).
-  - *Architektur & Stack:* Modularer Monolith + asynchrone prozessisolierte Worker-Queues; Python 3.12+ (FastAPI, Polars/DuckDB, Rust/PyO3-Hot-Paths, Typst) + IfcOpenShell/OCCT/`ifctester` + React/TypeScript (`Three.js`/`web-ifc`, React Flow, TanStack Table); FACT/DIM-Persistenz (S3/MinIO, PostgreSQL+RLS, Parquet, Redis/Valkey); LGPL/MPL prozessisoliert ok, GPL/AGPL verboten.
-  - *Betrieb & KI:* Dual-Mode Container-Stack (EU-VPS/Container-Web-Hosting mit HTTPS **und** 1:1 lokal via `docker compose up`); alle 3 KI-Modi ab Prototyp (Ohne KI / EU-API+AVV / lokales LLM) + Privacy-/HITL-Draft-Gate + Audit-Log.
-  - *Stufe-2-Format:* Reines Markdown- & Contract-Paket unter `docs/architecture/` mit zentralem Rahmen-Dokument `docs/architecture/README.md` (arc42 + C4/Mermaid, `adr/`, `modules/`, `contracts/`), ohne separate HTML-Übersicht.
-- **Als Nächstes:** **Stufe 2 (`/goal`)** starten — Software-Architektur vollständig auf Basis von `docs/BASELINE.md` und `docs/CONTEXT.md` unter `docs/architecture/` ausarbeiten (ohne erneutes Durcharbeiten von `res/`). Keine offenen Blocker.
+  - Alle 26 Abnahmekriterien aus dem Konsistenz-Review (`R-01` bis `R-26`) einzeln gegen `docs/BASELINE.md`, `docs/CONTEXT.md` und `docs/HANDOFF.md` geprüft (inkl. Grep-Checks auf verbotene Lizenz-/Stack-Altlasten, Datenschutz-/Namensfreiheit, relative Links und Markdown-Tabellenintegrität).
+  - **Noch nicht geprüft:** Noch kein Anwendungscode / keine automatisierten Software-Tests unter `src/` und `tests/` vorhanden; Benchmarks für Geometrie-/300-MB-Laufzeiten folgen in Stufe 3; die bereits vor Sitzungsbeginn uncommitteten Änderungen an `AGENTS.md` (`v1.2.0`) liegen weiterhin separat und unberührt im Working Tree.
+- **Entschieden:** Vollständiges Entscheidungsprotokoll `E-01` bis `E-21` in [BASELINE.md](BASELINE.md) Kapitel 6.
+- **Als Nächstes:** **Stufe 2 (`/goal`)** starten — Software-Architektur (`docs/architecture/README.md`, arc42-Kapitel `01`–`04`, `ADR-001` bis `ADR-007`, Modul-Blueprints & JSON-/OpenAPI-/MCP-Contracts) auf Basis der konsistenzgeprüften `docs/BASELINE.md` und `docs/CONTEXT.md` ausarbeiten.
+
+---
+
+## 27.12.2026: Stufe 1 Erstentwurf – Vollanalyse, Experten-Interview & konsolidierte Basis
+
+- **Stand (`feat/architektur-prototyp`):** Erstentwurf von `docs/BASELINE.md` und `docs/CONTEXT.md` nach Vollanalyse von `res/` und Experten-Interview erstellt (`a27387f`); anschließend durch obiges strukturiertes Konsistenz-Review (`R-01` bis `R-26`) geprüft und überarbeitet.
 
 ---
 
