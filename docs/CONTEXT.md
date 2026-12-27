@@ -29,7 +29,7 @@
 1. **Modularer Monolith + isolierte OCCT-Worker:** Schnell für 1–3 Personen, isoliert C++-Geometrie-Crashes und skaliert über Worker-Queues.
 2. **Vorkompilierte Rust-Power (Polars, Pydantic v2, Typst) vor Eigenbau:** Sekunden-Performance sofort ohne 4-Toolchain-Build-Zwang ab Tag 1.
 3. **FACT/DIM über `StoragePort` + PostgreSQL + Parquet:** Spart AGPL-Object-Stores im Prototyp, trennt Mandanten durchgängig und hält `L0` unverändert.
-4. **Eine JSON-Regel-IR für Semantik & Geometrie (+ Einbahnstraße Form → Node-Editor):** Verhindert Drift zwischen UI, KI und Engine ohne fragile Graph-Rückübersetzung.
+4. **Eine JSON-Regel-IR & gemeinsame Regel-Liste (`einfach` vs. `node-basiert`, Wechsel `einfach → node-basiert` nicht umkehrbar):** Hält alle Regeln übersichtlich in einer Liste und verhindert Drift ohne fragile Graph-zu-Formular-Rückübersetzung.
 5. **Server-Meshes als Single Geometry Truth:** Identische Geometrie in OCCT-Prüfung und Browser-Viewer ohne doppelten Browser-IFC-Parse.
 6. **In-Process-MCP (Draft-Only) für alle 3 KI-Modi:** Volle Projekt-Policy-Kontrolle (inkl. Offline-Wörterbuch) ohne Netzwerk-Overhead im Prototyp.
 7. **Beispiel-Szenarien + Klick-Dummies auf echter Ziel-Architektur:** Beweist alle 6 MVP-Use-Cases ohne CAD-Kernel- oder Desktop-SDK-Sackgassen.
