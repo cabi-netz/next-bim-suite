@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BimCore Architektur-Review</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', '"SF Mono"', 'Menlo', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Mermaid.js v11 -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js" defer></script>
+
+  <style>
+    /* Punktgitter-Hintergrund und präzise SVG-Bühnen-Helfer */
+    .canvas-grid {
+      background-color: #ffffff;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .canvas-stage svg {
+      display: block;
+      max-width: none !important;
+      height: auto;
+    }
+
+    /* Dezentere Scrollbars für Code-Drawer & Navigation */
+    .thin-scroll::-webkit-scrollbar {
+      height: 7px;
+      width: 7px;
+    }
+
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+
+    @keyframes spinLoader {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .loader-ring {
+      animation: spinLoader 0.75s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <!-- Haupt-App-Rahmen -->
+  <div class="min-h-screen lg:h-screen flex flex-col lg:overflow-hidden">
+
+    <!-- Kopfleiste -->
+    <header class="h-16 shrink-0 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 z-20">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-700 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">
+            BimCore · Architektur-Review
+          </div>
+          <div class="text-xs text-slate-500 truncate">
+            Validierung der Produktvision &amp; MCP-Szenarien (Mermaid.js v11)
+          </div>
+        </div>
+      </div>
+
+      <div class="hidden sm:flex items-center gap-2.5 shrink-0">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+          <span class="w-2 h-2 rounded-full bg-indigo-600" aria-hidden="true"></span>
+          Revision · Tab 02 aktualisiert
+        </span>
+      </div>
+    </header>
+
+    <!-- Arbeitsbereich: Desktop-Sidebar links / Mobile Top-Tabs + Hauptbühne -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0">
+
+      <!-- Navigation (Sidebar auf Desktop, horizontale Tab-Leiste auf Mobilgeräten) -->
+      <aside class="w-full lg:w-80 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col justify-between p-3 lg:p-4 lg:overflow-y-auto thin-scroll" aria-label="Diagramm-Navigation">
+        <div>
+          <div class="hidden lg:block px-2.5 pb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Architektur-Sichten (Tasten 1–4)
+          </div>
+          <ul id="diagramNav" role="tablist" class="flex lg:flex-col gap-2 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0 thin-scroll">
+            <!-- Dynamisch per JavaScript gerendert -->
+          </ul>
+        </div>
+
+        <!-- Steuerungshinweise (Desktop) -->
+        <div class="hidden lg:block mt-6 pt-4 border-t border-slate-200 px-2">
+          <div class="text-xs font-semibold text-slate-700 mb-2.5">Steuerung &amp; Tastenkürzel</div>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 items-center text-xs text-slate-500">
+            <dt><kbd class="px-1.5 py-0.5 font-mono text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700">Ziehen</kbd></dt>
+            <dd>Diagramm verschieben</dd>
+            <dt><kbd class="px-1.5 py-0.5 font-mono text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700">Mausrad</kbd></dt>
+            <dd>Cursor-zentriert zoomen</dd>
+            <dt><kbd class="px-1.5 py-0.5 font-mono text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700">+ / -</kbd></dt>
+            <dd>Rein- / Rauszoomen</dd>
+            <dt><kbd class="px-1.5 py-0.5 font-mono text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700">0</kbd></dt>
+            <dd>100 % Reset</dd>
+            <dt><kbd class="px-1.5 py-0.5 font-mono text-[11px] font-semibold bg-slate-100 border border-slate-300 rounded text-slate-700">1–4</kbd></dt>
+            <dd>Diagramm-Tab wechseln</dd>
+          </dl>
+        </div>
+      </aside>
+
+      <!-- Haupt-Review-Fläche -->
+      <main class="flex-1 min-w-0 lg:overflow-y-auto p-4 sm:p-6 space-y-5 thin-scroll">
+
+        <!-- Kopfkarte des aktiven Diagramms -->
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3" aria-live="polite">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="diagramKicker" class="text-xs font-bold uppercase tracking-wider text-indigo-600">
+              Diagramm 2 von 4
+            </span>
+            <span id="diagramTypeBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+              Mermaid Flowchart
+            </span>
+          </div>
+
+          <div>
+            <h1 id="diagramTitle" class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+              Lade Diagramm...
+            </h1>
+            <p id="diagramDescription" class="mt-1.5 text-sm text-slate-600 leading-relaxed max-w-4xl"></p>
+          </div>
+
+          <!-- Kompakter Änderungs-Hinweis (wird gezielt bei Tab 2 sichtbar) -->
+          <div id="updateBanner" class="hidden flex items-start sm:items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs sm:text-sm">
+            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-indigo-600 text-white shrink-0 mt-0.5 sm:mt-0" aria-hidden="true">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+            <span id="updateBannerText" class="font-semibold"></span>
+          </div>
+        </section>
+
+        <!-- Interaktive Diagramm-Karte (Toolbar + SVG-Viewport + Code-Drawer) -->
+        <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col" aria-label="Interaktive Diagramm-Bühne">
+
+          <!-- Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 bg-slate-50 border-b border-slate-200">
+            <!-- Linke Gruppe: Zoom & Ansicht -->
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center bg-white border border-slate-300 rounded-lg overflow-hidden shadow-xs" role="group" aria-label="Zoom-Steuerung">
+                <button type="button" id="btnZoomOut" title="Verkleinern (-)" aria-label="Verkleinern" class="px-2.5 py-1.5 text-slate-700 hover:bg-slate-100 active:bg-slate-200 border-r border-slate-200 transition-colors cursor-pointer">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
+                <span id="zoomReadout" class="min-w-[56px] text-center font-mono text-xs font-semibold text-slate-800 px-2 select-none">100%</span>
+                <button type="button" id="btnZoomIn" title="Vergrößern (+)" aria-label="Vergrößern" class="px-2.5 py-1.5 text-slate-700 hover:bg-slate-100 active:bg-slate-200 border-l border-slate-200 transition-colors cursor-pointer">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
+              </div>
+
+              <button type="button" id="btnFitWidth" title="An verfügbare Breite anpassen" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition-colors cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                Fit-to-Width
+              </button>
+
+              <button type="button" id="btnReset100" title="Auf 100 % zurücksetzen (Taste 0)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition-colors cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                100 % Reset
+              </button>
+            </div>
+
+            <!-- Rechte Gruppe: Code & SVG-Export -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnToggleCode" aria-expanded="false" aria-controls="codeDrawer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                <span id="toggleCodeLabel">Mermaid-Code anzeigen</span>
+              </button>
+
+              <button type="button" id="btnCopyCode" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                Code kopieren
+              </button>
+
+              <button type="button" id="btnDownloadSvg" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 border border-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 active:bg-indigo-800 shadow-xs transition-colors cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Als SVG herunterladen
+              </button>
+            </div>
+          </div>
+
+          <!-- Interaktiver SVG-Viewport (Pan & Zoom) -->
+          <div id="canvasViewport" class="canvas-grid relative w-full h-[58vh] min-h-[400px] max-h-[760px] overflow-hidden cursor-grab select-none touch-none">
+            <div id="canvasStage" class="canvas-stage absolute top-0 left-0 origin-top-left p-6 will-change-transform"></div>
+
+            <!-- Bedienungshinweis unten rechts -->
+            <div class="hidden sm:flex items-center gap-1.5 absolute bottom-3 right-3 px-3 py-1 rounded-full bg-white/90 backdrop-blur border border-slate-200 text-[11px] font-medium text-slate-500 shadow-xs pointer-events-none">
+              Ziehen zum Verschieben · Mausrad zum Zoomen
+            </div>
+
+            <!-- Lade-Overlay -->
+            <div id="loadingOverlay" class="hidden absolute inset-0 bg-white/90 backdrop-blur-[1px] z-10 flex flex-col items-center justify-center p-6 text-center">
+              <div class="w-8 h-8 rounded-full border-[3px] border-slate-200 border-t-indigo-600 loader-ring mb-3" aria-hidden="true"></div>
+              <div class="text-sm font-semibold text-slate-700">Rendere Mermaid-Diagramm...</div>
+            </div>
+
+            <!-- Robuste Fehler-Diagnosebox -->
+            <div id="errorOverlay" class="hidden absolute inset-0 bg-white/95 z-10 flex items-center justify-center p-4 sm:p-6">
+              <div class="max-w-xl w-full rounded-xl bg-red-50 border border-red-200 p-5 text-left shadow-sm">
+                <div class="flex items-center gap-2 text-red-800 font-bold text-sm mb-1.5">
+                  <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  Diagramm konnte nicht gerendert werden
+                </div>
+                <p class="text-xs text-red-700 leading-relaxed mb-3">
+                  Mermaid.js v11 konnte nicht geladen werden oder meldet einen Render-Fehler. Der zugrundeliegende Mermaid-Code wurde unten automatisch aufgeklappt und kann direkt kopiert werden.
+                </p>
+                <pre id="errorDetails" class="p-3 rounded-lg bg-white/80 border border-red-200 text-[11px] font-mono text-red-900 overflow-x-auto whitespace-pre-wrap break-words mb-3"></pre>
+                <button type="button" id="btnRetryRender" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer">
+                  Erneut versuchen
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ein-/Ausklappbarer Mermaid-Code-Bereich -->
+          <div id="codeDrawer" class="hidden border-t border-slate-300 bg-slate-900 text-slate-100">
+            <div class="flex items-center justify-between px-4 py-2 bg-slate-800 border-b border-slate-700 text-xs font-semibold text-slate-300">
+              <span id="codeDrawerTitle">Mermaid-Quellcode</span>
+              <span class="font-mono text-[11px] text-indigo-300">mermaid</span>
+            </div>
+            <pre class="m-0 p-4 max-h-80 overflow-auto font-mono text-xs leading-relaxed text-slate-200 thin-scroll"><code id="codeContent"></code></pre>
+          </div>
+        </section>
+
+        <!-- Unterhalb des Diagramms: Farblegende & Product-Owner Prüffokus -->
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Farblegende -->
+          <div class="xl:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+              <svg class="w-4 h-4 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+              </svg>
+              Farblegende
+            </h2>
+            <div id="legendGrid" class="flex flex-wrap gap-2">
+              <!-- Dynamisch befüllt -->
+            </div>
+          </div>
+
+          <!-- Product-Owner Prüffokus -->
+          <div class="xl:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+              <svg class="w-4 h-4 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              Prüffokus für das Product-Owner-Review
+            </h2>
+            <ul id="focusList" class="space-y-2 text-sm text-slate-700 list-disc pl-5">
+              <!-- Dynamisch befüllt -->
+            </ul>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast-Benachrichtigung (kein alert/confirm) -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-lg opacity-0 translate-y-2 pointer-events-none transition-all duration-200"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+         1. Die 4 exakt definierten Mermaid-Diagramme (1:1 unverändert)
+         ======================================================================= */
+      const DIAGRAMS = [
+        {
+          id: 'software-module',
+          tabNumber: '01',
+          navTitle: '01 · Software-Module & Architektur',
+          navSub: 'Systemgrenzen & Datenflüsse',
+          filename: 'bimcore-01-software-module.svg',
+          title: 'Software-Module & Systemarchitektur',
+          description:
+            'Gesamtübersicht der BimCore Cloud-Plattform mit den beiden deterministischen Kernmodulen (Anreicherung & Prüfung), Querschnittsmodulen, KI-Assistenzschicht (Human-in-the-Loop) sowie externen Ein- und Ausgabeschnittstellen.',
+          updateBanner: null,
+          legend: [
+            { label: 'Kernmodule (Anreicherung & Prüfung)', bg: '#dbeafe', border: '#2563eb', style: 'solid' },
+            { label: 'Plattform- & Basismodule', bg: '#f1f5f9', border: '#475569', style: 'solid' },
+            { label: 'KI-Assistenzschicht (HITL)', bg: '#fef3c7', border: '#d97706', style: 'dashed' },
+            { label: 'Optionale Erweiterung (AVA / GAEB)', bg: '#f3e8ff', border: '#9333ea', style: 'dashed' },
+            { label: 'Externe Quellen & Ausgaben', bg: '#ecfdf5', border: '#059669', style: 'solid' }
+          ],
+          focusPoints: [
+            'Bildet die Aufteilung in die Module 2.1 bis 2.8 alle wesentlichen Bausteine der konsolidierten Produktvision vollständig ab?',
+            'Ist die rein lesende Rückführung über das 1-Klick-Plugin (nur CAD-IDs vom Viewer an die Autorensoftware) sauber und unmissverständlich verortet?',
+            'Greift die KI-Assistenzschicht ausschließlich über beratende Pfade (gestrichelt) auf Setup, Mapping, Triage und AVA-Zuordnung zu?',
+            'Sind optionale Module (AVA/GAEB) klar von den verbindlichen Kernmodulen getrennt?'
+          ],
+          code: `flowchart TB
+    subgraph EXT_IN["Externe Quellen & Autoren"]
+        CAD["CAD-Autorensoftware<br/>(Revit, Archicad, Allplan)<br/>IFC-Export & 1-Klick-Plugin"]
+        EXT_CDE["Externe Kunden-CDE<br/>(ACC, Dalux, Thinkproject)<br/>OpenCDE / BCF 3.0"]
+        STD_IN["Regel- & Normquellen<br/>(AIA, IDS, Excel, .cset, MBO/SächsBO)"]
+    end
+
+    subgraph PLATFORM["BimCore Cloud-Plattform (Multi-User SaaS)"]
+        PM["2.1 Projekt-, Mandanten- &<br/>Nutzerverwaltung"]
+        CDE["2.2 Staging-CDE &<br/>Modellverwalter<br/>(Sandbox, Immutability, Status)"]
+        REQ["2.3 Anforderungsmanagement &<br/>Stammdaten<br/>(bSDD/UCM, Regelpakete, Editor)"]
+        MAP["2.4 Mapping & Standardisierung<br/>(Bürostandard → interner Namespace,<br/>selbstlernend)"]
+        ENR["2.5 Kernmodul 1: Anreicherung<br/>(100 % deterministisch:<br/>Merkmale, Bauteile, Kontaktflächen, Mengen)"]
+        CHK["2.6 Kernmodul 2: Prüfung &<br/>Issue-Management<br/>(Semantik, 3D-Geometrie, Lifecycle)"]
+        VIEW["2.7 3D-Viewer, Split-Screen-Reporting<br/>& Delta-Vergleich<br/>(Snapshots, PDF/Excel)"]
+        AVA["2.8 Optional: AVA-Zuordnung (1:n)<br/>& GAEB-I/O-Modul"]
+        AI["KI-Assistenzschicht (Human-in-the-Loop)<br/>Regel-Setup, Mapping-Vorschlag, Befund-Triage"]
+    end
+
+    subgraph EXT_OUT["Ausgaben & Zielsysteme"]
+        REP_OUT["Druckbares PDF, Excel,<br/>iFrame-Dashboards"]
+        IFC_OUT["MVD-gefiltertes IFC<br/>(originär vs. angereichert)"]
+        BCF_OUT["BCF 2.1 / 3.0 &<br/>GAEB-LVs (optional)"]
+    end
+
+    CAD -->|"IFC-Upload"| CDE
+    EXT_CDE <-->|"OpenCDE & BCF 3.0"| CDE
+    STD_IN -->|"Import / KI-Übersetzung"| REQ
+
+    PM -.->|"Rechte & Projektkontext"| CDE
+    PM -.->|"Regelzuordnung"| REQ
+
+    CDE -->|"Rohmodell (Sandbox)"| MAP
+    MAP -->|"Standardisiertes Modell"| ENR
+    REQ -->|"Anreicherungsregeln"| ENR
+    REQ -->|"Prüfregeln & Liefertypen"| CHK
+    ENR -->|"Veredeltes Modell (1:1-Traceability)"| CHK
+    CDE -.->|"Freigegebene Fachreferenzen"| CHK
+
+    CHK -->|"Quality Gate (Freigabe)"| CDE
+    CHK -->|"Befunde & Issues"| VIEW
+    ENR -->|"Mengen & Elemente"| VIEW
+    CDE -->|"Snapshots"| VIEW
+    VIEW -->|"1-Klick-Selektion (nur CAD-IDs)"| CAD
+
+    VIEW -->|"Mengenbasis"| AVA
+    VIEW --> REP_OUT
+    ENR --> IFC_OUT
+    CHK --> BCF_OUT
+    AVA --> BCF_OUT
+
+    AI -.->|"Vorschläge & Wizard"| REQ
+    AI -.->|"Mapping-Vorschlag"| MAP
+    AI -.->|"Triage & Gruppierung"| CHK
+    AI -.->|"Zuordnungsvorschlag"| AVA
+
+    classDef core fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a8a;
+    classDef support fill:#f1f5f9,stroke:#475569,stroke-width:1.5px,color:#0f172a;
+    classDef ai fill:#fef3c7,stroke:#d97706,stroke-width:2px,stroke-dasharray: 5 5,color:#78350f;
+    classDef optional fill:#f3e8ff,stroke:#9333ea,stroke-width:1.5px,stroke-dasharray: 4 4,color:#581c87;
+    classDef external fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#064e3b;
+
+    class ENR,CHK core;
+    class PM,CDE,REQ,MAP,VIEW support;
+    class AI ai;
+    class AVA optional;
+    class CAD,EXT_CDE,STD_IN,REP_OUT,IFC_OUT,BCF_OUT external;`
+        },
+        {
+          id: 'kernprozesse-korrekturschleife',
+          tabNumber: '02',
+          navTitle: '02 · Kernprozesse & Korrekturschleife',
+          navSub: 'Self-Check, CAD vs. Regel & Gate',
+          isUpdated: true,
+          filename: 'bimcore-02-kernprozesse-korrekturschleife.svg',
+          title: 'Kernprozesse & Korrekturschleife',
+          description:
+            'End-to-End-Ablauf von Setup und Dark Processing in der privaten Sandbox über die nach Element-Herkunft getrennte Korrekturschleife bis zur Freigabe ohne Neu-Upload, dem Issue-Lifecycle und dem Reporting.',
+          updateBanner:
+            'Aktualisiert: Ein-Klick-Selektion vs. Regelanzeige & Korrekturhoheit beim Autor',
+          legend: [
+            { label: 'Deterministische Pipeline (Sandbox)', bg: '#dbeafe', border: '#2563eb', style: 'solid' },
+            { label: 'CAD-Selektion & Korrektur durch Autor', bg: '#dcfce7', border: '#16a34a', style: 'solid' },
+            { label: 'Regel-Setup & Regelanpassung', bg: '#fef3c7', border: '#d97706', style: 'solid' },
+            { label: 'Entscheidung / Quality Gate', bg: '#fee2e2', border: '#dc2626', style: 'solid' },
+            { label: 'Freigabe, Lifecycle & Auswertung', bg: '#f1f5f9', border: '#475569', style: 'solid' }
+          ],
+          focusPoints: [
+            'Ist die Trennung der Korrekturschleife nach Element-Herkunft (originäres CAD-Element -> 1-Klick-Selektion & manuelle CAD-Korrektur vs. angereichertes Element -> Regel-Pop-up & Regelanpassung) präzise getroffen?',
+            'Führen beide Rücksprünge an die richtige Prozessstelle zurück (CAD-Korrektur -> erneuter IFC-Upload; Regelanpassung -> Neuberechnung ab Anreicherung)?',
+            'Wird die alleinige Korrekturhoheit des Autors ohne Schreibzugriff durch BimCore klar und ohne überflüssige Details kommuniziert?',
+            'Passt der Übergang am Quality Gate in die Freigabe ohne Neu-Upload und den Single-/Multi-User Issue-Lifecycle?'
+          ],
+          code: `flowchart TD
+    subgraph P1["1. Setup & Vorbereitung"]
+        S1["Stammdaten & Regelpakete<br/>(z. B. MBO / SächsBO, AIA)"]
+        S2["Projekt-Setup & Regel-Konfiguration<br/>(KI-Assistent, Wizard, Regeleditor)"]
+        S1 --> S2
+    end
+
+    subgraph P2["2. Upload & Dark Processing (Private Sandbox)"]
+        U1["IFC-Upload durch Autor<br/>(Namensprüfung & Plancodierung)"]
+        U2["Selbstlernendes Mapping<br/>(Bürostandard → interner Namespace)"]
+        U3["Deterministische Anreicherung<br/>(Attribute, virtuelle Bauteile,<br/>Kontaktflächen, Mengenbausteine)"]
+        U4["Deterministische Prüfung<br/>(Semantik, 3D-Geometrie &<br/>freigegebene Fachreferenzen)"]
+        U5["Report & 3D-Split-Screen<br/>(inkl. KI-Befund-Triage)"]
+        U1 --> U2 --> U3 --> U4 --> U5
+    end
+
+    S2 -.->|"Projekt-Regelsatz"| U3
+    S2 -.->|"Prüfregeln"| U4
+
+    GATE{"Self-Check bestanden<br/>oder Override?"}
+    U5 --> GATE
+
+    subgraph P2B["3. Korrekturschleife (Hoheit liegt allein beim Autor)"]
+        ORIGIN{"Element-Herkunft<br/>im BimCore-Report"}
+        CAD_SEL["1-Klick-Selektion in<br/>Autoren-Software (Plugin)"]
+        CAD_FIX["Manuelle Korrektur durch Autor<br/>in der Autoren-Software<br/>(kein Schreibzugriff durch BimCore)"]
+        RULE_VIEW["Anzeige der zuständigen<br/>Anreicherungsregel (Pop-up)"]
+        RULE_FIX["Anpassung der Regel<br/>durch Autor in BimCore"]
+
+        ORIGIN -->|"Originäres CAD-Element"| CAD_SEL --> CAD_FIX
+        ORIGIN -->|"Angereichertes Element<br/>(nicht aus CAD)"| RULE_VIEW --> RULE_FIX
+    end
+
+    GATE -->|"Nein (offene Befunde)"| ORIGIN
+    CAD_FIX -->|"Erneuter IFC-Upload"| U1
+    RULE_FIX -->|"Berechnung aktualisieren"| U3
+
+    subgraph P3["4. Freigabe, Kollaboration & Auswertung"]
+        F1["Freigabe ohne Neu-Upload<br/>(Sichtbar in CDE & historischer Snapshot)"]
+        F2["Issue-Lifecycle<br/>(Auto-Vorschlag 'Gelöst'<br/>Single: Geschlossen / Multi: 3. Instanz)"]
+        F3["Auswertung & Delta-Vergleich<br/>(PDF, Excel, CAD- vs. Regel-Delta,<br/>MVD-IFC-Export, optional GAEB)"]
+        F1 --> F2 --> F3
+    end
+
+    GATE -->|"Ja (Quality Gate erfüllt)"| F1
+
+    classDef det fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a8a;
+    classDef author fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d;
+    classDef rule fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f;
+    classDef decision fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d;
+    classDef output fill:#f1f5f9,stroke:#475569,stroke-width:1.5px,color:#0f172a;
+
+    class U1,U2,U3,U4,U5 det;
+    class CAD_SEL,CAD_FIX author;
+    class S1,S2,RULE_VIEW,RULE_FIX rule;
+    class GATE,ORIGIN decision;
+    class F1,F2,F3 output;`
+        },
+        {
+          id: 'schichtenmodell-delta',
+          tabNumber: '03',
+          navTitle: '03 · Schichtenmodell & Delta',
+          navSub: 'Non-Destructive & Snapshots',
+          filename: 'bimcore-03-schichtenmodell-delta.svg',
+          title: 'Schichtenmodell, Non-Destructive Ownership & Delta-Vergleich',
+          description:
+            'Darstellung des geschichteten Datenmodells (Schicht 0–3), der unveränderlichen Snapshot-Persistenz für ursachengenaue Vergleiche (CAD- vs. Regeländerung) sowie der MVD-gefilterten Ausgaben.',
+          updateBanner: null,
+          legend: [
+            { label: 'Original-IFC (Immutable Basis)', bg: '#e2e8f0', border: '#334155', style: 'solid' },
+            { label: 'Veredelungs- & Prüfschichten', bg: '#dbeafe', border: '#2563eb', style: 'solid' },
+            { label: 'Historische Snapshots & Delta', bg: '#fef3c7', border: '#d97706', style: 'solid' },
+            { label: 'MVD-Exporte & Reports', bg: '#dcfce7', border: '#16a34a', style: 'solid' }
+          ],
+          focusPoints: [
+            'Garantiert die Schichtenfolge (0: Original-IFC -> 1: Mapping -> 2: Anreicherung -> 3: Prüfung) die geforderte Non-Destructive Data Ownership?',
+            'Reicht die 1:1-Traceability in Schicht 2 aus, um beim MVD-IFC-Export sauber zwischen originären und angereicherten Elementen zu filtern?',
+            'Stellt der Vergleich zweier eingefrorener Snapshots klar dar, dass Planer-Änderungen im CAD eindeutig von Regeländerungen getrennt werden?'
+          ],
+          code: `flowchart LR
+    subgraph LAYER_MODEL["Geschichtetes Datenmodell (pro Snapshot eingefroren)"]
+        direction TB
+        L0["Schicht 0: Original-IFC (Immutable)<br/>Unveränderte Autoren-Geometrie & GlobalIds"]
+        L1["Schicht 1: Mapping-Namespace<br/>Standardisierte Klassen & Eigenschaften<br/>(Ursprungsdaten bleiben unangetastet)"]
+        L2["Schicht 2: Anreicherungs-Layer (deterministisch)<br/>Merkmale, virtuelle Bauteile, Kontaktflächen, Mengenbausteine<br/>1:1-Traceability zum Eltern-Element"]
+        L3["Schicht 3: Prüf- & Befund-Layer<br/>Messwerte, Grenzwerte, Issues & KI-Triage"]
+
+        L0 --> L1 --> L2 --> L3
+    end
+
+    subgraph SNAP["Historische Snapshots & Delta-Vergleich"]
+        SA["Snapshot Stand A<br/>(Modell A + Regeln A)"]
+        SB["Snapshot Stand B<br/>(Modell B + Regeln B)"]
+        DIFF["Ursachengenauer Delta-Vergleich<br/>trennt eindeutig:<br/>1. Planer-Änderung im CAD<br/>2. System-/Regeländerung"]
+
+        SA --> DIFF
+        SB --> DIFF
+    end
+
+    subgraph EXPORT["MVD-gefilterte Ausgaben"]
+        E1["MVD-IFC-Export<br/>Filter: originär / angereichert"]
+        E2["Mengen-, Issue- & Delta-Reports<br/>(Split-Screen, Excel, druckbares PDF)"]
+    end
+
+    L3 -->|"Bei Freigabe / optional"| SB
+    L2 --> E1
+    L3 --> E2
+    DIFF --> E2
+
+    classDef base fill:#e2e8f0,stroke:#334155,stroke-width:2px,color:#0f172a;
+    classDef overlay fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#1e3a8a;
+    classDef snap fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f;
+    classDef exp fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d;
+
+    class L0 base;
+    class L1,L2,L3 overlay;
+    class SA,SB,DIFF snap;
+    class E1,E2 exp;`
+        },
+        {
+          id: 'mcp-szenarien-ki',
+          tabNumber: '04',
+          navTitle: '04 · MCP-Szenarien & KI-Grenze',
+          navSub: 'MCP-Server & Human-in-the-Loop',
+          filename: 'bimcore-04-mcp-szenarien-ki.svg',
+          title: 'MCP-Szenarien & KI-Architektur (Human-in-the-Loop)',
+          description:
+            'Einordnung der fünf konkreten MCP-Szenarien (MCP-1 bis MCP-5) als kontrollierte Tool-Schnittstelle zwischen externen KI-Clients, dem Human-in-the-Loop-/Datenschutz-Gate und dem 100 % deterministischen BimCore-Kern.',
+          updateBanner: null,
+          legend: [
+            { label: 'Externe KI-Clients & Agenten', bg: '#ecfdf5', border: '#059669', style: 'solid' },
+            { label: 'BimCore MCP-Server (MCP-1 bis MCP-5)', bg: '#fef3c7', border: '#d97706', style: 'solid' },
+            { label: 'Human-in-the-Loop & Datenschutz-Gate', bg: '#fee2e2', border: '#dc2626', style: 'solid' },
+            { label: '100 % Deterministischer Kern', bg: '#dbeafe', border: '#2563eb', style: 'solid' }
+          ],
+          focusPoints: [
+            'Welche der fünf MCP-Szenarien (MCP-1 bis MCP-5) liefern im MVP den höchsten sofortigen Hebel für Planer und Koordinatoren?',
+            'Ist zwingend abgesichert, dass MCP-1 bis MCP-4 niemals ohne menschliche Freigabe (Human-in-the-Loop) in die deterministische Engine schreiben?',
+            'Reicht für automatisierte Workflows (CDE-Bots, AVA-Assistenten) zunächst der reine Lesezugriff über MCP-5 (Snapshot-Abfragen)?',
+            'Greifen die drei KI-Betriebsmodi (Ohne KI, EU-Cloud + AVV, Eigener Server) projektweit auf alle MCP-Aufrufe?'
+          ],
+          code: `flowchart LR
+    subgraph CLIENTS["Externe KI-Clients & Agenten (MCP-Host)"]
+        M_USER["Planer / PO / Koordinator<br/>im Chat- oder IDE-Client"]
+        M_AUTO["Automatisierte Workflows<br/>(CDE-Bots, AVA-Assistenten)"]
+    end
+
+    subgraph MCP["BimCore MCP-Server (Kontrollierte Tool-Schnittstelle)"]
+        T1["MCP-1: Regel- & AIA-Ingestion<br/>(AIA/Norm → strukturierter Regelvorschlag)"]
+        T2["MCP-2: Mapping-Assistenz<br/>(Bürostandard-Analyse & Konfidenz)"]
+        T3["MCP-3: Befund-Triage & Gruppierung<br/>(Gewerke-Zuordnung & Sammel-Issues)"]
+        T4["MCP-4: AVA-Positionszuordnung<br/>(1:n Mengen-zu-LV-Vorschläge)"]
+        T5["MCP-5: Read-Only Snapshot-Abfragen<br/>(KPIs, Mengen, Delta-Status, BCF)"]
+    end
+
+    subgraph GUARD["Human-in-the-Loop & Datenschutz-Gate"]
+        HIL["Menschliche Freigabe<br/>(3D-Bestätigung, Konfidenzprüfung,<br/>jederzeit überschreibbar)"]
+        PRIV["KI-Betriebsmodi<br/>1. Ohne KI (Wörterbücher)<br/>2. EU-Cloud + AVV<br/>3. Eigener Server"]
+    end
+
+    subgraph CORE["100 % Deterministischer BimCore-Kern"]
+        ENG["Anreicherungs- & Prüf-Engine<br/>(Reproduzierbar, kein KI-Laufzeit-Einfluss)"]
+        STORE["Immutable Snapshots &<br/>Veredelungsschichten"]
+        ENG <--> STORE
+    end
+
+    M_USER --> MCP
+    M_AUTO --> T5
+
+    T1 & T2 & T3 & T4 --> HIL
+    PRIV -.->|"Governance"| MCP
+    HIL -->|"Freigegebene deterministische Regeln / Zuordnungen"| ENG
+    T5 -->|"Lesezugriff"| STORE
+
+    classDef mcp fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f;
+    classDef guard fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#7f1d1d;
+    classDef core fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a8a;
+    classDef client fill:#ecfdf5,stroke:#059669,stroke-width:1.5px,color:#064e3b;
+
+    class T1,T2,T3,T4,T5 mcp;
+    class HIL,PRIV guard;
+    class ENG,STORE core;
+    class M_USER,M_AUTO client;`
+        }
+      ];
+
+      /* =======================================================================
+         2. App-Zustand (Tab 2 / Index 1 direkt beim Start aktiv!)
+         ======================================================================= */
+      const state = {
+        activeIndex: 1, // Tab 02 ("Kernprozesse & Korrekturschleife") standardmäßig aktiv
+        codeVisible: false,
+        renderCounter: 0,
+        mermaidReady: false,
+        // Zoom & Pan
+        scale: 1,
+        minScale: 0.2,
+        maxScale: 4.0,
+        translateX: 0,
+        translateY: 0,
+        svgNaturalWidth: 0,
+        svgNaturalHeight: 0,
+        // Maus- & Touch-Interaktion
+        isPanning: false,
+        panStartX: 0,
+        panStartY: 0,
+        originTranslateX: 0,
+        originTranslateY: 0,
+        pinchStartDist: 0,
+        pinchStartScale: 1
+      };
+
+      const dom = {
+        nav: document.getElementById('diagramNav'),
+        kicker: document.getElementById('diagramKicker'),
+        title: document.getElementById('diagramTitle'),
+        description: document.getElementById('diagramDescription'),
+        updateBanner: document.getElementById('updateBanner'),
+        updateBannerText: document.getElementById('updateBannerText'),
+        focusList: document.getElementById('focusList'),
+        legendGrid: document.getElementById('legendGrid'),
+        viewport: document.getElementById('canvasViewport'),
+        stage: document.getElementById('canvasStage'),
+        loadingOverlay: document.getElementById('loadingOverlay'),
+        errorOverlay: document.getElementById('errorOverlay'),
+        errorDetails: document.getElementById('errorDetails'),
+        btnRetryRender: document.getElementById('btnRetryRender'),
+        zoomReadout: document.getElementById('zoomReadout'),
+        btnZoomIn: document.getElementById('btnZoomIn'),
+        btnZoomOut: document.getElementById('btnZoomOut'),
+        btnFitWidth: document.getElementById('btnFitWidth'),
+        btnReset100: document.getElementById('btnReset100'),
+        btnToggleCode: document.getElementById('btnToggleCode'),
+        toggleCodeLabel: document.getElementById('toggleCodeLabel'),
+        btnCopyCode: document.getElementById('btnCopyCode'),
+        btnDownloadSvg: document.getElementById('btnDownloadSvg'),
+        codeDrawer: document.getElementById('codeDrawer'),
+        codeDrawerTitle: document.getElementById('codeDrawerTitle'),
+        codeContent: document.getElementById('codeContent'),
+        toast: document.getElementById('toast')
+      };
+
+      let toastTimer = null;
+
+      /* =======================================================================
+         3. Toast & iFrame-sicheres Kopieren
+         ======================================================================= */
+      function showToast(message, variant) {
+        clearTimeout(toastTimer);
+        dom.toast.textContent = message;
+        dom.toast.className =
+          'fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-lg transition-all duration-200 opacity-100 translate-y-0 ' +
+          (variant === 'success'
+            ? 'bg-emerald-700'
+            : variant === 'error'
+              ? 'bg-red-700'
+              : 'bg-slate-900');
+
+        toastTimer = setTimeout(() => {
+          dom.toast.classList.remove('opacity-100', 'translate-y-0');
+          dom.toast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+        }, 2600);
+      }
+
+      /**
+       * Kopiert Text zuverlässig: nutzt zuerst textarea + execCommand('copy') für
+       * maximale iFrame-Kompatibilität und fällt bei Bedarf auf navigator.clipboard zurück.
+       */
+      function copyTextSafe(text) {
+        return new Promise((resolve, reject) => {
+          const fallbackCopy = () => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.top = '-9999px';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            let ok = false;
+            try {
+              ok = document.execCommand('copy');
+            } catch (e) {
+              ok = false;
+            }
+            document.body.removeChild(ta);
+            return ok;
+          };
+
+          if (fallbackCopy()) {
+            resolve();
+            return;
+          }
+
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(resolve).catch(reject);
+          } else {
+            reject(new Error('Zwischenablage nicht verfügbar.'));
+          }
+        });
+      }
+
+      /* =======================================================================
+         4. Zoom- & Pan-Berechnungen
+         ======================================================================= */
+      function clampScale(value) {
+        return Math.min(state.maxScale, Math.max(state.minScale, value));
+      }
+
+      function applyTransform() {
+        dom.stage.style.transform =
+          'translate(' +
+          state.translateX.toFixed(2) +
+          'px, ' +
+          state.translateY.toFixed(2) +
+          'px) scale(' +
+          state.scale.toFixed(4) +
+          ')';
+        dom.zoomReadout.textContent = Math.round(state.scale * 100) + '%';
+      }
+
+      function zoomAroundPoint(targetScale, clientX, clientY) {
+        const rect = dom.viewport.getBoundingClientRect();
+        const fx = typeof clientX === 'number' ? clientX - rect.left : rect.width / 2;
+        const fy = typeof clientY === 'number' ? clientY - rect.top : rect.height / 2;
+
+        const newScale = clampScale(targetScale);
+        const ratio = newScale / state.scale;
+
+        state.translateX = fx - (fx - state.translateX) * ratio;
+        state.translateY = fy - (fy - state.translateY) * ratio;
+        state.scale = newScale;
+        applyTransform();
+      }
+
+      /** Passt das SVG sauber an die verfügbare Breite an. */
+      function fitToWidth() {
+        if (!state.svgNaturalWidth || !state.svgNaturalHeight) return;
+        const rect = dom.viewport.getBoundingClientRect();
+        const stagePad = 48; // p-6 links & rechts
+        const availableW = Math.max(200, rect.width - 24);
+        const contentW = state.svgNaturalWidth + stagePad;
+        const targetScale = clampScale(availableW / contentW);
+
+        state.scale = targetScale;
+        const scaledW = contentW * targetScale;
+        const scaledH = (state.svgNaturalHeight + stagePad) * targetScale;
+
+        state.translateX = Math.max(12, (rect.width - scaledW) / 2);
+        state.translateY = scaledH < rect.height ? (rect.height - scaledH) / 2 : 12;
+        applyTransform();
+      }
+
+      /** Passt das komplette Diagramm beim ersten Laden harmonisch ein (Breite & Höhe). */
+      function fitToViewport() {
+        if (!state.svgNaturalWidth || !state.svgNaturalHeight) {
+          resetTo100();
+          return;
+        }
+        const rect = dom.viewport.getBoundingClientRect();
+        const stagePad = 48;
+        const contentW = state.svgNaturalWidth + stagePad;
+        const contentH = state.svgNaturalHeight + stagePad;
+
+        const scaleW = (rect.width - 24) / contentW;
+        const scaleH = (rect.height - 24) / contentH;
+        const targetScale = clampScale(Math.min(scaleW, scaleH, 1.0));
+
+        state.scale = targetScale;
+        state.translateX = (rect.width - contentW * targetScale) / 2;
+        state.translateY = Math.max(12, (rect.height - contentH * targetScale) / 2);
+        applyTransform();
+      }
+
+      /** Setzt den Zoom exakt auf 100 % zurück und zentriert horizontal. */
+      function resetTo100() {
+        const rect = dom.viewport.getBoundingClientRect();
+        const stagePad = 48;
+        const contentW = (state.svgNaturalWidth || 800) + stagePad;
+        const contentH = (state.svgNaturalHeight || 500) + stagePad;
+
+        state.scale = 1.0;
+        state.translateX = contentW < rect.width ? (rect.width - contentW) / 2 : 16;
+        state.translateY = contentH < rect.height ? (rect.height - contentH) / 2 : 16;
+        applyTransform();
+      }
+
+      /* =======================================================================
+         5. Navigation, Header, Legende & Prüffokus
+         ======================================================================= */
+      function buildNavigation() {
+        dom.nav.innerHTML = '';
+        DIAGRAMS.forEach((diag, idx) => {
+          const li = document.createElement('li');
+          li.setAttribute('role', 'presentation');
+          li.className = 'shrink-0 lg:shrink';
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('role', 'tab');
+          btn.dataset.index = String(idx);
+          btn.addEventListener('click', () => selectDiagram(idx));
+
+          const badgeHtml = diag.isUpdated
+            ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-indigo-100 text-indigo-700">Neu</span>'
+            : '';
+
+          btn.innerHTML =
+            '<span class="nav-index w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors"></span>' +
+            '<span class="flex flex-col text-left min-w-0">' +
+              '<span class="nav-title text-xs sm:text-sm font-semibold leading-snug flex items-center flex-wrap">' +
+                '<span class="title-text"></span>' + badgeHtml +
+              '</span>' +
+              '<span class="nav-sub hidden lg:block text-[11px] mt-0.5"></span>' +
+            '</span>';
+
+          btn.querySelector('.nav-index').textContent = diag.tabNumber;
+          btn.querySelector('.title-text').textContent = diag.navTitle;
+          btn.querySelector('.nav-sub').textContent = diag.navSub;
+
+          li.appendChild(btn);
+          dom.nav.appendChild(li);
+        });
+        updateNavStyles();
+      }
+
+      function updateNavStyles() {
+        const buttons = dom.nav.querySelectorAll('button[role="tab"]');
+        buttons.forEach((btn, idx) => {
+          const active = idx === state.activeIndex;
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          btn.className =
+            'w-full flex items-center lg:items-start gap-2.5 px-3 py-2.5 rounded-xl border transition-all cursor-pointer whitespace-nowrap lg:whitespace-normal ' +
+            (active
+              ? 'bg-indigo-50 border-indigo-300 text-indigo-950 shadow-xs'
+              : 'bg-white border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900');
+
+          const badge = btn.querySelector('.nav-index');
+          badge.className =
+            'nav-index w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors ' +
+            (active
+              ? 'bg-indigo-600 text-white'
+              : 'bg-slate-100 text-slate-600 border border-slate-200');
+
+          const sub = btn.querySelector('.nav-sub');
+          sub.className =
+            'nav-sub hidden lg:block text-[11px] mt-0.5 ' +
+            (active ? 'text-indigo-700' : 'text-slate-400');
+        });
+      }
+
+      function updateMetadata(diag, index) {
+        dom.kicker.textContent = 'Diagramm ' + (index + 1) + ' von ' + DIAGRAMS.length;
+        dom.title.textContent = diag.title;
+        dom.description.textContent = diag.description;
+
+        // Änderungs-Banner nur anzeigen, wenn für den Tab definiert (Tab 2)
+        if (diag.updateBanner) {
+          dom.updateBannerText.textContent = diag.updateBanner;
+          dom.updateBanner.classList.remove('hidden');
+        } else {
+          dom.updateBanner.classList.add('hidden');
+        }
+
+        // Farblegende aufbauen
+        dom.legendGrid.innerHTML = '';
+        diag.legend.forEach((item) => {
+          const chip = document.createElement('span');
+          chip.className =
+            'inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700';
+
+          const swatch = document.createElement('span');
+          swatch.className = 'w-3.5 h-3.5 rounded shrink-0';
+          swatch.style.backgroundColor = item.bg;
+          swatch.style.border = '2px ' + item.style + ' ' + item.border;
+
+          const label = document.createElement('span');
+          label.textContent = item.label;
+
+          chip.appendChild(swatch);
+          chip.appendChild(label);
+          dom.legendGrid.appendChild(chip);
+        });
+
+        // Prüffokus-Fragen aufbauen
+        dom.focusList.innerHTML = '';
+        diag.focusPoints.forEach((q) => {
+          const li = document.createElement('li');
+          li.textContent = q;
+          dom.focusList.appendChild(li);
+        });
+
+        // Code-Drawer aktualisieren
+        dom.codeDrawerTitle.textContent = 'Mermaid-Quellcode · ' + diag.navTitle;
+        dom.codeContent.textContent = diag.code;
+      }
+
+      function setCodeDrawerVisible(visible) {
+        state.codeVisible = visible;
+        dom.codeDrawer.classList.toggle('hidden', !visible);
+        dom.btnToggleCode.setAttribute('aria-expanded', visible ? 'true' : 'false');
+        dom.toggleCodeLabel.textContent = visible
+          ? 'Mermaid-Code ausblenden'
+          : 'Mermaid-Code anzeigen';
+
+        if (visible) {
+          dom.btnToggleCode.classList.add('bg-indigo-50', 'border-indigo-300', 'text-indigo-800');
+          dom.btnToggleCode.classList.remove('bg-white', 'border-slate-300', 'text-slate-700');
+        } else {
+          dom.btnToggleCode.classList.remove('bg-indigo-50', 'border-indigo-300', 'text-indigo-800');
+          dom.btnToggleCode.classList.add('bg-white', 'border-slate-300', 'text-slate-700');
+        }
+      }
+
+      /* =======================================================================
+         6. Mermaid.js v11 Initialisierung & sichtbares SVG-Rendering
+         ======================================================================= */
+      function initMermaid() {
+        if (typeof window.mermaid === 'undefined') {
+          return false;
+        }
+        try {
+          window.mermaid.initialize({
+            startOnLoad: false,
+            theme: 'base',
+            securityLevel: 'loose',
+            flowchart: {
+              htmlLabels: true,
+              useMaxWidth: false,
+              curve: 'basis',
+              nodeSpacing: 38,
+              rankSpacing: 48,
+              padding: 14
+            },
+            themeVariables: {
+              fontFamily:
+                '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              fontSize: '13.5px',
+              primaryColor: '#ffffff',
+              primaryTextColor: '#0f172a',
+              primaryBorderColor: '#64748b',
+              lineColor: '#475569',
+              secondaryColor: '#f8fafc',
+              tertiaryColor: '#f8fafc',
+              clusterBkg: '#f8fafc',
+              clusterBorder: '#cbd5e1',
+              edgeLabelBackground: '#ffffff'
+            }
+          });
+          state.mermaidReady = true;
+          return true;
+        } catch (err) {
+          console.error('Mermaid-Initialisierung fehlgeschlagen:', err);
+          return false;
+        }
+      }
+
+      /**
+       * Rendert ausschließlich das aktuell sichtbare Diagramm frisch per mermaid.render(),
+       * sodass keine versteckten Tabs jemals auf Breite 0 kollabieren.
+       */
+      async function renderActiveDiagram() {
+        const diag = DIAGRAMS[state.activeIndex];
+        dom.errorOverlay.classList.add('hidden');
+        dom.loadingOverlay.classList.remove('hidden');
+        dom.stage.innerHTML = '';
+
+        if (!state.mermaidReady && !initMermaid()) {
+          showRenderError(
+            new Error(
+              'Mermaid.js v11 konnte nicht vom CDN geladen werden. Bitte Internetverbindung prüfen oder den eingeblendeten Quellcode kopieren.'
+            )
+          );
+          return;
+        }
+
+        // Ein Animations-Frame abwarten, damit der sichtbare Viewport stabile Maße hat
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+
+        try {
+          state.renderCounter += 1;
+          const uniqueId = 'bimcore-svg-' + diag.id + '-' + state.renderCounter;
+          const result = await window.mermaid.render(uniqueId, diag.code);
+
+          dom.stage.innerHTML = result.svg;
+          const svgEl = dom.stage.querySelector('svg');
+
+          if (!svgEl) {
+            throw new Error('Mermaid hat kein gültiges SVG zurückgegeben.');
+          }
+
+          // Natürliche Abmessungen aus viewBox oder BoundingBox sichern
+          let width = 0;
+          let height = 0;
+          const vb = svgEl.getAttribute('viewBox');
+          if (vb) {
+            const parts = vb.trim().split(/[\s,]+/).map(Number);
+            if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+              width = parts[2];
+              height = parts[3];
+            }
+          }
+
+          if (!width || !height) {
+            const bbox = svgEl.getBBox();
+            width = bbox.width || 1000;
+            height = bbox.height || 620;
+            svgEl.setAttribute('viewBox', bbox.x + ' ' + bbox.y + ' ' + width + ' ' + height);
+          }
+
+          svgEl.setAttribute('width', String(Math.ceil(width)));
+          svgEl.setAttribute('height', String(Math.ceil(height)));
+          svgEl.style.width = Math.ceil(width) + 'px';
+          svgEl.style.height = Math.ceil(height) + 'px';
+
+          state.svgNaturalWidth = width;
+          state.svgNaturalHeight = height;
+
+          dom.loadingOverlay.classList.add('hidden');
+          fitToViewport();
+        } catch (err) {
+          showRenderError(err);
+        }
+      }
+
+      function showRenderError(err) {
+        dom.loadingOverlay.classList.add('hidden');
+        dom.errorDetails.textContent = err && err.message ? err.message : String(err);
+        dom.errorOverlay.classList.remove('hidden');
+        // Quellcode bei Fehler automatisch aufklappen
+        setCodeDrawerVisible(true);
+      }
+
+      function selectDiagram(index) {
+        if (index < 0 || index >= DIAGRAMS.length) return;
+        state.activeIndex = index;
+        updateNavStyles();
+        updateMetadata(DIAGRAMS[index], index);
+        renderActiveDiagram();
+      }
+
+      /* =======================================================================
+         7. SVG-Export
+         ======================================================================= */
+      function downloadCurrentSvg() {
+        const svgEl = dom.stage.querySelector('svg');
+        if (!svgEl) {
+          showToast('Kein gerendertes SVG für den Download vorhanden.', 'error');
+          return;
+        }
+
+        try {
+          const diag = DIAGRAMS[state.activeIndex];
+          const clone = svgEl.cloneNode(true);
+          clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+          clone.setAttribute('xmlns:xhtml', 'http://www.w3.org/1999/xhtml');
+
+          const existingStyle = clone.getAttribute('style') || '';
+          clone.setAttribute('style', existingStyle + '; background-color: #ffffff;');
+
+          const serializer = new XMLSerializer();
+          const svgMarkup =
+            '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(clone);
+          const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = diag.filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('SVG exportiert: ' + diag.filename, 'success');
+        } catch (err) {
+          console.error('SVG-Export fehlgeschlagen:', err);
+          showToast('SVG-Export fehlgeschlagen.', 'error');
+        }
+      }
+
+      /* =======================================================================
+         8. Maus- & Touch-Interaktionen (Pan & Zoom)
+         ======================================================================= */
+      function getTouchDistance(t1, t2) {
+        return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+      }
+
+      function bindViewportEvents() {
+        dom.viewport.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          state.isPanning = true;
+          state.panStartX = e.clientX;
+          state.panStartY = e.clientY;
+          state.originTranslateX = state.translateX;
+          state.originTranslateY = state.translateY;
+          dom.viewport.classList.remove('cursor-grab');
+          dom.viewport.classList.add('cursor-grabbing');
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!state.isPanning) return;
+          state.translateX = state.originTranslateX + (e.clientX - state.panStartX);
+          state.translateY = state.originTranslateY + (e.clientY - state.panStartY);
+          applyTransform();
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (!state.isPanning) return;
+          state.isPanning = false;
+          dom.viewport.classList.remove('cursor-grabbing');
+          dom.viewport.classList.add('cursor-grab');
+        });
+
+        // Cursor-zentrierter Mausrad-Zoom
+        dom.viewport.addEventListener(
+          'wheel',
+          (e) => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+            zoomAroundPoint(state.scale * factor, e.clientX, e.clientY);
+          },
+          { passive: false }
+        );
+
+        // Touch-Pan (1 Finger) & Pinch-Zoom (2 Finger)
+        dom.viewport.addEventListener(
+          'touchstart',
+          (e) => {
+            if (e.touches.length === 1) {
+              state.isPanning = true;
+              state.panStartX = e.touches[0].clientX;
+              state.panStartY = e.touches[0].clientY;
+              state.originTranslateX = state.translateX;
+              state.originTranslateY = state.translateY;
+            } else if (e.touches.length === 2) {
+              state.isPanning = false;
+              state.pinchStartDist = getTouchDistance(e.touches[0], e.touches[1]);
+              state.pinchStartScale = state.scale;
+            }
+          },
+          { passive: true }
+        );
+
+        dom.viewport.addEventListener(
+          'touchmove',
+          (e) => {
+            if (e.touches.length === 1 && state.isPanning) {
+              e.preventDefault();
+              state.translateX = state.originTranslateX + (e.touches[0].clientX - state.panStartX);
+              state.translateY = state.originTranslateY + (e.touches[0].clientY - state.panStartY);
+              applyTransform();
+            } else if (e.touches.length === 2 && state.pinchStartDist > 0) {
+              e.preventDefault();
+              const dist = getTouchDistance(e.touches[0], e.touches[1]);
+              const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+              const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+              zoomAroundPoint(state.pinchStartScale * (dist / state.pinchStartDist), midX, midY);
+            }
+          },
+          { passive: false }
+        );
+
+        dom.viewport.addEventListener('touchend', (e) => {
+          if (e.touches.length < 2) state.pinchStartDist = 0;
+          if (e.touches.length === 0) state.isPanning = false;
+        });
+      }
+
+      /* =======================================================================
+         9. Toolbar-Buttons & Tastenkürzel
+         ======================================================================= */
+      function bindControls() {
+        dom.btnZoomIn.addEventListener('click', () => zoomAroundPoint(state.scale * 1.2));
+        dom.btnZoomOut.addEventListener('click', () => zoomAroundPoint(state.scale / 1.2));
+        dom.btnFitWidth.addEventListener('click', fitToWidth);
+        dom.btnReset100.addEventListener('click', resetTo100);
+        dom.btnRetryRender.addEventListener('click', renderActiveDiagram);
+
+        dom.btnToggleCode.addEventListener('click', () => {
+          setCodeDrawerVisible(!state.codeVisible);
+        });
+
+        dom.btnCopyCode.addEventListener('click', () => {
+          const diag = DIAGRAMS[state.activeIndex];
+          copyTextSafe(diag.code)
+            .then(() => showToast('Mermaid-Code in die Zwischenablage kopiert.', 'success'))
+            .catch(() =>
+              showToast('Kopieren blockiert – bitte Code-Ansicht öffnen und manuell kopieren.', 'error')
+            );
+        });
+
+        dom.btnDownloadSvg.addEventListener('click', downloadCurrentSvg);
+
+        // Globale Tastenkürzel (1-4, +, -, 0)
+        window.addEventListener('keydown', (e) => {
+          if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+            return;
+          }
+          if (e.key === '+' || e.key === '=') {
+            e.preventDefault();
+            zoomAroundPoint(state.scale * 1.2);
+          } else if (e.key === '-') {
+            e.preventDefault();
+            zoomAroundPoint(state.scale / 1.2);
+          } else if (e.key === '0') {
+            e.preventDefault();
+            resetTo100();
+          } else if (e.key >= '1' && e.key <= '4') {
+            const targetIndex = Number(e.key) - 1;
+            if (targetIndex !== state.activeIndex) {
+              selectDiagram(targetIndex);
+            }
+          }
+        });
+
+        // Bei Viewport-Resize harmonisch nachjustieren
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(() => {
+            if (state.svgNaturalWidth > 0) {
+              fitToViewport();
+            }
+          }, 180);
+        });
+      }
+
+      /* =======================================================================
+         10. Startpunkt nach vollständigem Laden
+         ======================================================================= */
+      window.addEventListener('load', () => {
+        buildNavigation();
+        bindViewportEvents();
+        bindControls();
+        initMermaid();
+        // Startet direkt auf Tab 2 (Index 1)
+        selectDiagram(1);
+      });
+    })();
+  </script>
+</body>
+</html>
