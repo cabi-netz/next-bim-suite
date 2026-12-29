@@ -303,3 +303,129 @@ Für Stufe 2 (empfohlen via `/goal`) bestehen **keine offenen Blocker**. Unter s
    - `rule-ir.schema.json` (JSON-Schema für semantische & geometrische Prüfregeln, Mapping, 4-Stufen-Anreicherung & MVD-Filter inkl. `editor_mode` [`simple` | `node_based`], Toleranzen/Rundung & Node-Graph-Darstellung)
    - `openapi.yaml` (OpenAPI-3.1-Entwurf für Auth, Staging-CDE, Meilenstein-Matrix, Snapshots, Issues, 2-Schritt-Delta, Exporte & OpenCDE)
    - `mcp-tools.schema.json` (JSON-Schema der internen MCP-Read-/Draft-Tools inkl. PII-Minimierung & HITL-Draft-Metadaten)
+
+
+<!-- markco-comments
+{
+  "version": 2,
+  "comments": [
+    {
+      "id": "896c1ed1-e3a3-44c0-bfa6-af37cfe9a77a",
+      "anchor": {
+        "text": "(Arbeitstitel: BimCore)",
+        "startLine": 0,
+        "startChar": 55,
+        "endLine": 0,
+        "endChar": 78
+      },
+      "content": "aka statt Arbeitstitel",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T19:50:36.449Z"
+    },
+    {
+      "id": "1012a53d-5e54-4bfa-bd42-3b7d754cba0d",
+      "anchor": {
+        "text": "Da `res/` laut `.gitignore` nicht versioniert wird, dokumentieren diese Prüfsummen den exakt ausgewerteten Quellenstand:",
+        "startLine": 16,
+        "startChar": 0,
+        "endLine": 16,
+        "endChar": 120
+      },
+      "content": "kann entfallen, da res/ jetzt nicht mehr in .gitignore",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T19:53:08.893Z"
+    },
+    {
+      "id": "77217318-e361-4794-a81d-00409a34ad5d",
+      "anchor": {
+        "text": "Bei Konflikten zwischen den ausgewerteten Primärquellen gilt folgende Rangfolge (`E-01`):",
+        "startLine": 10,
+        "startChar": 0,
+        "endLine": 10,
+        "endChar": 89
+      },
+      "content": "das ist nur für die Historie interessant, was schon verarbeitet wurde. Generell soll BASELINE.md alle relevanten informatiuonen der genannten Quellen aus res/ in konsolidierter, bereinigter Form enthalten, so dass die Originalquellen mit dem Bestehen der BASELINE.md obsolet sind.",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T19:56:08.381Z"
+    },
+    {
+      "id": "8e887823-e8fd-4703-bb66-fc5a88a75e24",
+      "anchor": {
+        "text": "Nativer Bürostandard → Universeller interner Standard",
+        "startLine": 38,
+        "startChar": 5,
+        "endLine": 38,
+        "endChar": 58
+      },
+      "content": "dieses Prinzip setzt auch \"sauberes Arbeiten\" voraus, um die Stufe des Mappings nicht unnötig kompliziert zu machen.",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T19:58:34.229Z"
+    },
+    {
+      "id": "45e8d45a-8a49-4d18-a139-8bad449ae439",
+      "anchor": {
+        "text": "IFC-`GlobalId`",
+        "startLine": 45,
+        "startChar": 300,
+        "endLine": 45,
+        "endChar": 314
+      },
+      "content": "achtung: GlobalId muss nur je IFC-Datei eindeutig sein. Durch Kopieren einer CAD-Datei werden auch die UUIDs übernommen. Es kann vorkommen, dass die GlobalId auch je Datei nicht eindeutig ist (cadwork). Das ist ein Fehler, darf aber kein Gamestopper werden. Ein weiterer Fall ist, dass nicht alle Entitäten in IFC überhaupt eine GobalId haben. Diese Gegebenheiten müssen bei den Algorythmen zur Bestimmung der stable_element_id berücksichtigt werden.",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T20:07:36.157Z"
+    },
+    {
+      "id": "6e063d4d-f573-42ca-b2d8-73b63c73f252",
+      "anchor": {
+        "text": "Sandbox-Self-Check",
+        "startLine": 46,
+        "startChar": 23,
+        "endLine": 46,
+        "endChar": 41
+      },
+      "content": "entsprechend BIM-Standards gelten vier Zyklen für informations-Container, die auf einer CDE gespeichert werden: work-in-progress, shared, published, archived. unabhängig davon ist der eigentliche Modellstatus, der als teil der Plancodierung auf die Modellinhalte bezogen ist.",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T20:12:13.778Z"
+    },
+    {
+      "id": "1572d770-a852-4d14-8064-25b935457398",
+      "anchor": {
+        "text": "2.3 Verbindlicher Scope der Querschnitts-, Anreicherungs- & Peripherie-Bausteine",
+        "startLine": 117,
+        "startChar": 4,
+        "endLine": 117,
+        "endChar": 84
+      },
+      "content": "Anforderungsmanagement kommt hier noch zu kurz. Bisher wurden nur die Regeln erstellt, aber nicht die restlichen bestandteile des Anforderungsmanagements, vgl. BIMQ\n- welche liefertypen gibt es?\n- welche verfasser gibt es?\n- aus welchem Liefertyp erwarte ich welche Art Element?\n- welche restlichen Bestandteile der Plancodierung?\n- in 3.1 Modulschnitt teils schon erfasst",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T20:28:41.737Z"
+    },
+    {
+      "id": "5b5eeead-b7d5-4283-8a71-1977413bdf80",
+      "anchor": {
+        "text": "**CDE & Issues** | BCF 2.1/3.0, OpenCDE (lokaler Mock-Server) | BCF 2.1/3.0, OpenCDE Sync | `Prototyp-Kern` (CAD-Plugin = `Klick-Dummy`-Preview) ",
+        "startLine": 215,
+        "startChar": 2,
+        "endLine": 215,
+        "endChar": 147
+      },
+      "content": "OpenCDE server (Referenzserver). Dieses Open-Source-Projekt setzt die buildingSMART-Spezifikationen (Foundation API 1.0, BCF API 2.1 und 3.0 sowie Documents API 1.0) um und lässt sich inklusive Demodaten (Dataspatium) in etwa 20 Minuten lokal auf dem eigenen Rechner starten. ggf. kann man das als Mock-CDE-Server nutzen",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T20:42:46.242Z"
+    },
+    {
+      "id": "17b1bfef-d869-4fd7-bd5d-72b750be8b57",
+      "anchor": {
+        "text": "OpenAI-kompatiblen Endpoint",
+        "startLine": 228,
+        "startChar": 44,
+        "endLine": 228,
+        "endChar": 71
+      },
+      "content": "ist das auch mit anderen KIs wie Gemini nutzbar?",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T20:44:24.261Z"
+    }
+  ]
+}
+-->

@@ -34,3 +34,52 @@
 6. **In-Process-MCP (Draft-Only) für alle 3 KI-Modi:** Volle Projekt-Policy-Kontrolle (inkl. Offline-Wörterbuch) ohne Netzwerk-Overhead im Prototyp.
 7. **Beispiel-Szenarien + Klick-Dummies auf echter Ziel-Architektur:** Beweist alle 6 MVP-Use-Cases ohne CAD-Kernel- oder Desktop-SDK-Sackgassen.
 8. **Strikte Lizenz-Governance (kein GPL/AGPL + geregelte LGPL/MPL-Compliance):** Sichert Cloud-SaaS und späteres Self-Hosting-Bundle rechtlich ab.
+
+
+<!-- markco-comments
+{
+  "version": 2,
+  "comments": [
+    {
+      "id": "d616d611-7a9e-4b97-a9c7-87356edece27",
+      "anchor": {
+        "text": "versionierte Profile + lokal gepinntes Offline-Wörterbuch",
+        "startLine": 12,
+        "startChar": 67,
+        "endLine": 12,
+        "endChar": 124
+      },
+      "content": "warum nur lokal?\nMapping soll Verfasser zugeordnet sein und in der Datenbank gespeichert werden",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T19:28:54.811Z"
+    },
+    {
+      "id": "4eafe5de-2c14-4516-aea6-0048e1e6693f",
+      "anchor": {
+        "text": "Prototyp-Scope",
+        "startLine": 11,
+        "startChar": 6,
+        "endLine": 11,
+        "endChar": 20
+      },
+      "content": "Zusätzlicher Punkt in diesem Abschnitt:\nFunktionalität zur Validierung des Mappings im Sinne eines zweiten unabhängigen Verfahrens",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T19:42:37.764Z"
+    },
+    {
+      "id": "08274af3-0d0b-4f42-bdce-677cd88dd8e7",
+      "anchor": {
+        "text": "Offline-Wörterbuch",
+        "startLine": 12,
+        "startChar": 106,
+        "endLine": 12,
+        "endChar": 124
+      },
+      "content": "sollte je nach Modus auch online gespeichert werden",
+      "author": "Michael Pescht",
+      "createdAt": "2026-12-29T19:48:16.146Z",
+      "orphaned": false
+    }
+  ]
+}
+-->
