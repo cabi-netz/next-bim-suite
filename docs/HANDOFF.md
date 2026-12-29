@@ -4,25 +4,27 @@
 
 ---
 
-## 27.12.2026 (Feinschliff): Dokumentation entschlackt & 3 Komplexitäts-Bremsen für Stufe 2 verankert
+## 29.12.2026: Markco-Review eingearbeitet, `BASELINE.md` & `CONTEXT.md` quellenbereinigt + `BASELINE_PROVENANCE.md` archiviert
 
-- **Stand (`fix/docs-entschlackung` / `main`):** PR #2 (Stufe 1 inkl. aller 26 Konsistenz-Review-Korrekturen) ist auf `main` (`d232c18`) gemergt, der lokale Branch `feat/architektur-prototyp` wurde aufgeräumt. Auf `fix/docs-entschlackung` liegt die gestraffte, redundanzfreie Fassung von [BASELINE.md](BASELINE.md) und [CONTEXT.md](CONTEXT.md) *(Live-Release: noch keines, Vor-Prototyp `v0.0.0`)*.
+- **Stand (`feat/baseline-bereinigung` / `main`):** PR #4 (`b92895b`, inkl. `res/`-Versionierung & 12 Markco-Review-Kommentaren) ist in `main` gemergt, der lokale Branch `fix/docs-entschlackung` wurde gelöscht. Auf `feat/baseline-bereinigung` liegen die bereinigte, quellenfreie [BASELINE.md](BASELINE.md), die aktualisierte [CONTEXT.md](CONTEXT.md) sowie der ausgelagerte Herkunfts- & Entscheidungsnachweis [BASELINE_PROVENANCE.md](BASELINE_PROVENANCE.md) *(Live-Release: noch keines, Vor-Prototyp `v0.0.0`)*.
 - **Gemacht:**
-  - **Redundanzen & tote Verweise bereinigt:** Vierfache In-File-Wiederholungen in [BASELINE.md](BASELINE.md) ohne Informationsverlust von ~64,5 KB auf ~45,3 KB (44,2 KiB) gestrafft (passt jetzt vollständig in ein einzelnes 46-KB-KI-Lesefenster), nicht im Repo auflösbare Sitzungs-Kürzel entfernt und `stable_element_id` an kanonischer Stelle definiert (Kap. 1.2 #5).
-  - **[CONTEXT.md](CONTEXT.md) auf kompakten Projektrahmen (~45 Zeilen) fokussiert** mit klarem Verweis auf `BASELINE.md` als Detail-SSOT.
-  - **3 verbindliche Komplexitäts-Bremsen als Entscheidung `E-22` ergänzt:** (1) eigene Rust/PyO3-Crates erst benchmark-getrieben bei nachgewiesenem Engpass (zuerst Polars, Pydantic v2, Typst & `ifcopenshell.geom.tree` nutzen), (2) interner MCP-Server als In-Process-Tool-Registry & IDS-Polars-Übersetzung nur für Standard-Facetten (+ In-Memory-`ifctester` für komplexe Facetten/Abnahme), (3) **eine gemeinsame Regel-Übersichtsliste** (Typ `einfach` vs. `node-basiert`) mit **nicht umkehrbarem Wechsel** `einfach → node-basiert` im Eingabeformular (erspart komplexe Graph-Rückübersetzung bei voller Übersichtlichkeit).
-  - **Projektregeln aktualisiert:** Aktualisierte `AGENTS.md` (Vorlage `v1.2.0`) mit in den Branch übernommen.
+  - **Alle 12 Markco-Kommentare aus `CONTEXT.md` (3) & `BASELINE.md` (9) abgestimmt und eingearbeitet (und erledigte Kommentarblöcke entfernt):**
+    - *Mapping & Wörterbücher (`E-23`, `E-24`):* Verfasser-zugeordnete Mapping-Profile und Wörterbuchkatalog zentral online in PostgreSQL gespeichert (+ bSDD/UCM-Sync & vorinstallierter DB-Basisbestand für Offline-Betrieb); Voraussetzung „sauberes Arbeiten“ im Bürostandard verankert; **zweites unabhängiges, rein deterministisches Validierungsverfahren** für das Mapping (Geometrie-Signatur, Wertebereiche/Einheiten, Abdeckung, Zielschema-Kollisionsfreiheit) ergänzt.
+    - *`stable_element_id` für reale IFC-Fälle (`E-25`):* Container-Slot-Prefix (`<slot_id>::...` gegen kopierte CAD-Dateien), `IfcRoot`-`GlobalId` & `virt_`-Hash verbindlich; doppelte `GlobalId`s in einer Datei (z. B. `cadwork` = Befund, kein Abbruch) und Nicht-`IfcRoot`-Entitäten ohne `GlobalId` (keine STEP-IDs) als verbindliche Anforderung mit offenem Detaildesign (erster Lösungsansatz für `ADR-004` dokumentiert).
+    - *ISO-19650-CDE-Zyklen & Anforderungsmanagement analog BIMQ (`E-26`, `E-27`):* Vier aktive CDE-Container-Zustände (`WIP → Shared → Published → Archived`) strikt vom inhaltlichen Modellstatus getrennt; Anforderungsmanagement um Verfasser, Liefertypen, LOIN-Erwartungsmatrix (inkl. Fremdelement-Warnung & automatischer Regel-/IDS-Ableitung) und projektspezifisch erweiterbare Plancodierung (Norm-Minimalblöcken + 15-teiliges Praxis-Preset) ausgebaut.
+    - *KI-Flexibilität & OpenCDE-Referenzserver (`E-28`):* Anbieterneutrales LLM-Gateway (u. a. **Google Gemini / Vertex AI EU**, Claude, OpenAI/Azure EU, Mistral EU & vLLM/Ollama); OpenCDE-Referenzserver (`Dataregium`/`Dataspatium`, `AGPL-3.0`) lizenzsauber als rein externer lokaler Dev-Testserver abgegrenzt (+ kleiner eigener FastAPI-Stub für CI/Online-Demo); Titel auf `(aka BimCore)` angepasst und SHA-256-Tabelle nach `res/`-Versionierung entfernt.
+  - **Quellenbereinigung & Provenienz-Archivierung:** Alle Quellenverweise, das Konflikt-Register (`K-1..K-6`), die HTML-Abgrenzung und das Entscheidungsprotokoll (`E-01..E-28`) inhaltlich in die Fachkapitel von [BASELINE.md](BASELINE.md) integriert und als historische Referenz in [BASELINE_PROVENANCE.md](BASELINE_PROVENANCE.md) gesichert.
 - **Geprüft:**
-  - Vollständiger Erhalt aller fachlichen Festlegungen (`UC-01`..`UC-25`, `SHA-256`-Quellentabelle, `K-1`..`K-6`, `E-01`..`E-22`, `ADR-001`..`ADR-007`), Dateigröße < 46 KB, Datenschutz-/Secret-Freiheit, relative Links und Markdown-Tabellensyntax automatisiert geprüft.
+  - Quellenfreiheit von `BASELINE.md` & `CONTEXT.md` (keine `.docx`/`.xlsx`/`.jpg`/`.html`-Quellenverweise, keine `E-xx`/`K-x`-Kürzel, keine `markco-comments`-Blöcke), Dateigröße < 46 KB, Datenschutz-/Namensfreiheit (`AGENTS.md` §1) und Markdown-Tabellenintegrität automatisiert geprüft.
   - **Noch nicht geprüft:** Noch kein Anwendungscode/Tests unter `src/` und `tests/`.
-- **Entschieden:** Entscheidungsprotokoll `E-01` bis `E-22` in [BASELINE.md](BASELINE.md) Kapitel 6.
-- **Als Nächstes:** Nach Merge dieses Feinschliff-PRs direkt **Stufe 2 (`/goal`)** starten — Software-Architektur unter `docs/architecture/` allein auf Basis von `docs/BASELINE.md` und `docs/CONTEXT.md` erstellen.
+- **Entschieden:** Alle Festlegungen sind direkt in [BASELINE.md](BASELINE.md) integriert (vollständige Historie `E-01` bis `E-28` in [BASELINE_PROVENANCE.md](BASELINE_PROVENANCE.md)).
+- **Als Nächstes:** Nach Merge dieses PRs direkt **Stufe 2 (`/goal`)** starten — Software-Architektur unter `docs/architecture/` ausschließlich auf Basis von `docs/BASELINE.md` und `docs/CONTEXT.md` ausarbeiten.
 
 ---
 
-## 27.12.2026: Stufe 1 abgeschlossen (PR #2 gemergt in `main` `d232c18`)
+## 27.12.2026: Stufe 1 abgeschlossen & entschlackt (PR #2 & PR #4 gemergt in `main` `b92895b`)
 
-- **Stand (`main`):** Vollanalyse aller validen Quellen in `res/`, Experten-Interview, 26-Punkte-Konsistenz-Review und Einarbeitung aller Entscheidungen `E-01` bis `E-21` in `docs/BASELINE.md` und `docs/CONTEXT.md` abgeschlossen und gemergt.
+- **Stand (`main`):** Vollanalyse aller Quellen in `res/`, Experten-Interview, 26-Punkte-Konsistenz-Review, Entschlackungs-Pass sowie `res/`-Versionierung und Markco-Review-Kommentare abgeschlossen und gemergt.
 
 ---
 
