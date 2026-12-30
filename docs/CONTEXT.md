@@ -22,7 +22,7 @@
 - **Hosting (Dual-Mode, 1–3 Pers. Low-Ops):** Ein Docker-Stack mit Caddy/Traefik-HTTPS für **EU-VPS/Container-Web-Hosting** (~8 vCPU / 24–32 GB RAM) **und 1:1 lokal (`docker compose up`)**; Ausbau auf Managed DB/EU-S3, Worker-Scaling (`S → L`) & **optionales Self-Hosting-Bundle**.
 
 ## 4. Ordnerstruktur & geplante Befehle
-- **Struktur:** `docs/BASELINE.md` (bereinigte SSOT), `docs/BASELINE_PROVENANCE.md` (Quellen- & Entscheidungshistorie), `docs/CONTEXT.md`, `docs/HANDOFF.md`, `docs/architecture/` (Stufe 2: `README.md`, arc42 `01–04`, `adr/`, `modules/`, `contracts/`), `src/` & `tests/` (ab Stufe 3: `backend/`, `worker/`, `frontend/`, optional später `rust_core/`).
+- **Struktur:** `docs/BASELINE.md` (bereinigte SSOT), `docs/BASELINE_PROVENANCE.md` (Quellen- & Entscheidungshistorie), `docs/CONTEXT.md`, `docs/HANDOFF.md`, `docs/architecture/` (Stufe 2: `README.md`, Kapitel `01–06`, `adr/ADR-001..007`, `modules/M01..M12`, `contracts/`), `src/` & `tests/` (ab Stufe 3: `backend/`, `worker/`, `frontend/`, optional später `rust_core/`).
 - **Befehle:** Aktuell aktiv: `.github/workflows/pr-check.yml`. Geplant ab Stufe 3: `docker compose up --build`, `uv run pytest`, `npm test && npm run build`.
 
 ## 5. Zentrale Grundentscheidungen („Warum so und nicht anders?“)

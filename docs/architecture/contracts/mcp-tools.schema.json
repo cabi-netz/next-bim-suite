@@ -1,0 +1,392 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.next-bim-suite.local/contracts/mcp-tools.schema.json",
+  "title": "NextBimSuite In-Process-MCP Tool Registry Contract (M11 v1)",
+  "description": "Verbindlicher Vertrag fuer alle internen In-Process-MCP Read- und Draft-Only-Write-Tools des AI-Wizards. Kein Netzwerk-Daemon, PII-bereinigt, technisch ohne Release-Rechte.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registry_version", "security_envelope", "tool_invocation"],
+  "properties": {
+    "registry_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "security_envelope": {
+      "$ref": "#/$defs/McpSecurityEnvelope"
+    },
+    "tool_invocation": {
+      "oneOf": [
+        { "$ref": "#/$defs/ReadProjectContextTool" },
+        { "$ref": "#/$defs/SearchDataDictionaryTool" },
+        { "$ref": "#/$defs/ReadLoinMatrixExcerptTool" },
+        { "$ref": "#/$defs/ReadUnmappedSchemaClustersTool" },
+        { "$ref": "#/$defs/ReadFindingClusterContextTool" },
+        { "$ref": "#/$defs/ProposeRuleDraftTool" },
+        { "$ref": "#/$defs/ProposeAuthorMappingDraftTool" },
+        { "$ref": "#/$defs/ProposeIssueTriageDraftTool" }
+      ]
+    }
+  },
+  "$defs": {
+    "McpSecurityEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenant_id",
+        "project_id",
+        "user_id",
+        "ai_policy_mode",
+        "llm_provider_id",
+        "pii_redaction_applied",
+        "untrusted_data_xml_encapsulated",
+        "external_mcp_client_blocked",
+        "correlation_id"
+      ],
+      "properties": {
+        "tenant_id": { "type": "string", "format": "uuid" },
+        "project_id": { "type": "string", "format": "uuid" },
+        "user_id": { "type": "string", "format": "uuid" },
+        "ai_policy_mode": {
+          "type": "string",
+          "enum": ["eu_cloud_avv", "local_llm"],
+          "description": "Modus 'no_ai' ist im Schema bewusst ausgeschlossen, da das Policy-Gate vor jeder Tool-Instanziierung mit 403 abbricht."
+        },
+        "llm_provider_id": {
+          "type": "string",
+          "enum": [
+            "gemini_vertex_eu",
+            "claude_eu",
+            "azure_openai_eu",
+            "mistral_eu",
+            "local_vllm",
+            "local_ollama"
+          ]
+        },
+        "pii_redaction_applied": { "type": "boolean", "const": true },
+        "untrusted_data_xml_encapsulated": { "type": "boolean", "const": true },
+        "external_mcp_client_blocked": { "type": "boolean", "const": true },
+        "correlation_id": { "type": "string", "minLength": 8, "maxLength": 128 }
+      }
+    },
+    "HitlDraftMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_lifecycle_state",
+        "confidence_pct",
+        "reasoning_summary_de",
+        "requires_human_approval",
+        "requires_3d_preview_before_release"
+      ],
+      "properties": {
+        "target_lifecycle_state": {
+          "type": "string",
+          "const": "draft",
+          "description": "Technisches Draft-Only-Gate: KI kann niemals direkt 'released' schreiben."
+        },
+        "confidence_pct": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 100.0
+        },
+        "reasoning_summary_de": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1500
+        },
+        "source_snippets_redacted": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "type": "string", "maxLength": 500 }
+        },
+        "requires_human_approval": {
+          "type": "boolean",
+          "const": true
+        },
+        "requires_3d_preview_before_release": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ReadProjectContextTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_name", "access_mode", "input", "output"],
+      "properties": {
+        "tool_name": { "const": "read_project_context_summary" },
+        "access_mode": { "const": "read_only_minimized" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["collaboration_mode", "governance_mode", "active_use_cases"],
+          "properties": {
+            "federal_state": { "type": ["string", "null"] },
+            "building_class": { "type": ["string", "null"] },
+            "max_building_height_m": { "type": ["number", "null"] },
+            "reference_elevation_m": { "type": ["number", "null"] },
+            "collaboration_mode": { "type": "string", "enum": ["single_user", "multi_user"] },
+            "governance_mode": { "type": "string", "enum": ["quickstart", "governance"] },
+            "active_use_cases": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "SearchDataDictionaryTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_name", "access_mode", "input", "output"],
+      "properties": {
+        "tool_name": { "const": "search_data_dictionary" },
+        "access_mode": { "const": "read_only_minimized" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query"],
+          "properties": {
+            "query": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "entry_type": { "type": "string", "enum": ["class", "property", "enum_value"] },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }
+          }
+        },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dictionary_version_tag", "entries"],
+          "properties": {
+            "dictionary_version_tag": { "type": "string" },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["canonical_key", "entry_type", "label_de"],
+                "properties": {
+                  "canonical_key": { "type": "string" },
+                  "bsdd_uri": { "type": ["string", "null"] },
+                  "entry_type": { "type": "string" },
+                  "label_de": { "type": "string" },
+                  "data_type": { "type": ["string", "null"] },
+                  "si_unit": { "type": ["string", "null"] },
+                  "plausible_min": { "type": ["number", "null"] },
+                  "plausible_max": { "type": ["number", "null"] }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ReadLoinMatrixExcerptTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_name", "access_mode", "input", "output"],
+      "properties": {
+        "tool_name": { "const": "read_loin_matrix_excerpt" },
+        "access_mode": { "const": "read_only_minimized" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "delivery_type_code": { "type": ["string", "null"] },
+            "use_case_code": { "type": ["string", "null"] }
+          }
+        },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["matrix_version", "expectations"],
+          "properties": {
+            "matrix_version": { "type": "integer" },
+            "expectations": {
+              "type": "array",
+              "maxItems": 200,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["delivery_type_code", "target_class_key", "presence_policy"],
+                "properties": {
+                  "delivery_type_code": { "type": "string" },
+                  "target_class_key": { "type": "string" },
+                  "presence_policy": { "type": "string" },
+                  "required_property_keys": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ReadUnmappedSchemaClustersTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_name", "access_mode", "input", "output"],
+      "properties": {
+        "tool_name": { "const": "read_unmapped_model_schema_clusters" },
+        "access_mode": { "const": "read_only_minimized" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["revision_id"],
+          "properties": {
+            "revision_id": { "type": "string", "format": "uuid" },
+            "max_clusters": { "type": "integer", "minimum": 1, "maximum": 100, "default": 40 }
+          }
+        },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["clusters"],
+          "properties": {
+            "clusters": {
+              "type": "array",
+              "description": "Nur Schema-/Pset-Struktur und aggregierte Geometrie-Proportionen, keinerlei IFC-Header-Personendaten oder Rohgeometrie.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["ifc_class", "element_count", "observed_psets"],
+                "properties": {
+                  "ifc_class": { "type": "string" },
+                  "predefined_type": { "type": ["string", "null"] },
+                  "object_type_redacted": { "type": ["string", "null"] },
+                  "element_count": { "type": "integer" },
+                  "median_axis_verticality": { "type": ["number", "null"] },
+                  "observed_psets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["pset_name", "property_name", "value_type"],
+                      "properties": {
+                        "pset_name": { "type": "string" },
+                        "property_name": { "type": "string" },
+                        "value_type": { "type": "string" },
+                        "raw_unit": { "type": ["string", "null"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ReadFindingClusterContextTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_name", "access_mode", "input", "output"],
+      "properties": {
+        "tool_name": { "const": "read_finding_cluster_context" },
+        "access_mode": { "const": "read_only_minimized" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pipeline_run_id", "finding_ids"],
+          "properties": {
+            "pipeline_run_id": { "type": "string", "format": "uuid" },
+            "finding_ids": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule_code", "finding_count", "samples"],
+          "properties": {
+            "rule_code": { "type": "string" },
+            "severity": { "type": "string" },
+            "finding_count": { "type": "integer" },
+            "samples": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["target_class_key", "message_redacted_de"],
+                "properties": {
+                  "target_class_key": { "type": "string" },
+                  "measured_value": { "type": ["number", "null"] },
+                  "limit_value": { "type": ["number", "null"] },
+                  "si_unit": { "type": ["string", "null"] },
+                  "message_redacted_de": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ProposeRuleDraftTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_name", "access_mode", "draft_metadata", "rule_ir_draft"],
+      "properties": {
+        "tool_name": { "const": "propose_rule_draft" },
+        "access_mode": { "const": "write_draft_only" },
+        "draft_metadata": {
+          "allOf": [
+            { "$ref": "#/$defs/HitlDraftMetadata" },
+            {
+              "properties": {
+                "requires_3d_preview_before_release": { "const": true }
+              }
+            }
+          ]
+        },
+        "rule_ir_draft": {
+          "$ref": "rule-ir.schema.json"
+        }
+      }
+    },
+    "ProposeAuthorMappingDraftTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_name", "access_mode", "author_id", "draft_metadata", "mapping_rules_draft"],
+      "properties": {
+        "tool_name": { "const": "propose_author_mapping_draft" },
+        "access_mode": { "const": "write_draft_only" },
+        "author_id": { "type": "string", "format": "uuid" },
+        "draft_metadata": { "$ref": "#/$defs/HitlDraftMetadata" },
+        "mapping_rules_draft": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "rule-ir.schema.json" }
+        }
+      }
+    },
+    "ProposeIssueTriageDraftTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_name", "access_mode", "issue_or_cluster_id", "draft_metadata", "triage_proposal"],
+      "properties": {
+        "tool_name": { "const": "propose_issue_triage_draft" },
+        "access_mode": { "const": "write_draft_only" },
+        "issue_or_cluster_id": { "type": "string" },
+        "draft_metadata": { "$ref": "#/$defs/HitlDraftMetadata" },
+        "triage_proposal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["assessment", "recommended_action_de"],
+          "properties": {
+            "assessment": {
+              "type": "string",
+              "enum": ["defect", "likely_non_defect", "question"],
+              "description": "Ersteinschaetzung: Mangel / wohl keiner / Frage."
+            },
+            "suggested_group_title_de": { "type": "string", "maxLength": 200 },
+            "recommended_action_de": { "type": "string", "maxLength": 1000 }
+          }
+        }
+      }
+    }
+  }
+}
