@@ -5,9 +5,9 @@
 - **Empfohlener Feature-Branch (Stufe 3):** `feat/m09-delta-exports` (Meilenstein `MS-5`)
 - **Prototyp-Einstufung:**
   - `Prototyp-Kern (voll)`:
-    - Split-Screen-Auswertungen in Polars: Neutrale Mengenermittlung sowie Fenster-, Tür- & Ausstattungslisten (`UC-02`), volle **DIN 277:2021-08** (`BGF, KGF = BGF - NRF, NRF = NUF 1..7 + TF + VF` getrennt nach `R` und `S`) inkl. digitalem Raumbuch (`UC-05`).
-    - Ursachengenaues **2-Schritt-Delta** (`Delta_CAD` vs. `Delta_Regel`) inkl. optionalem heuristischem Geometrie-Fingerprint-Fallback.
-    - Strikt **getrennte Issue-Reports und Mengen-Reports** als druckbares **Typst-PDF** (`Apache-2.0`), Excel (`.xlsx`) und CSV sowie Export von IDS (semantisches Subset) und JSON-Regelsätzen.
+    - Split-Screen-Auswertungen in Polars: Neutrale Mengenermittlung (inkl. gewichteter Summen `weighted_sum`) sowie Fenster-, Tür- & Ausstattungslisten (`UC-02`), volle **DIN 277:2021-08** (`BGF, KGF = BGF - NRF, NRF = NUF 1..7 + TF + VF` getrennt nach `R` und `S`) inkl. digitalem Raumbuch (`UC-05`).
+    - Ursachengenaues **2-Schritt-Delta** (`Delta_CAD` vs. `Delta_Regel` über $S_{B,A} = (\text{Models}_B, \text{Governance}_A)$, inkl. `engine_digest_changed`-Transparenzflag und optionalem heuristischem Geometrie-Fingerprint-Fallback).
+    - Strikt **getrennte Issue-Reports und Mengen-Reports** als druckbares **Typst-PDF** (`Apache-2.0`), Excel (`.xlsx`) und CSV sowie Export von IDS (semantisches Subset), JSON-Regelsätzen und Excel-Regelsätzen (`ruleset_excel`).
   - `Prototyp-Kern (Beispiel-Szenario)`: **Schema-erhaltender MVD-IFC-Export (`UC-04`)** (`IFC4 -> IFC4` bzw. `IFC2X3 -> IFC2X3` auf unveränderter `L0`-Basis, wahlweise `originär` vs. `angereichert`, Klassen-/Pset-Filter & Rück-Mapping in externe Zielstandards).
   - `Klick-Dummy / Stub-Mock`: GAEB-/AVA-Mock-Zuordnung & Dummy-GAEB-Export (`export_kind = 'gaeb_ava_dummy'`, `is_stub_mock: true`).
 - **Erlaubte DAG-Abhängigkeiten (`j < 9`):** `M00`–`M08`. **Null** Abhängigkeiten auf `M10`–`M12`.
@@ -34,9 +34,9 @@
 src/backend/modules/m09_analytics_export/
 ├── api.py                      # FastAPI-Endpunkte
 ├── split_screen_queries.py     # Polars-Abfragen fuer UC-02 (Mengen, Fenster/Türen/Ausstattung) & UC-05 (DIN 277 + Raumbuch)
-├── two_step_delta_engine.py    # Berechnet (B, Regeln_A), Delta_CAD, Delta_Regel & optionalen Geometrie-Fingerprint-Match
+├── two_step_delta_engine.py    # Berechnet S_{B,A} = (Models_B, Governance_A), prüft Fast-Path inkl. Toleranzprofil & engine_container_digest, trennt Delta_CAD vs. Delta_Regel
 ├── typst_pdf_reporter.py       # Getrennte Typst-Templates: issue_report.typ, quantity_report.typ, din277_raumbuch.typ
-├── tabular_exporter.py         # Excel (.xlsx mit Summenzeilen & Traceability-Sheet) & RFC-4180 CSV
+├── tabular_exporter.py         # Excel (.xlsx fuer Mengen + ruleset_excel mit Summenzeilen & Traceability-Sheet) & RFC-4180 CSV
 ├── mvd_ifc_exporter.py         # Isolierter OcctWorker-Task: L0-Kopie im RAM filtern, L1/L2 rück-mappen, Schema erhalten (UC-04)
 └── gaeb_dummy_exporter.py      # Klar als Stub-Mock gekennzeichneter GAEB-X83-Vorschau-Generator
 ```

@@ -32,3 +32,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.log
+
+# --- Lokal archivierte Arbeits-/Review-Notizen ---
+__archived__/

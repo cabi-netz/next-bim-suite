@@ -45,16 +45,16 @@ class IngestResultDTO(BaseModel):
 ```text
 src/backend/modules/m03_ingestion/
 ├── contracts.py            # IngestJobPayload, IngestResultDTO, HealthReportSchema
-├── upload_guard.py         # Streaming SHA-256, Größengrenze (350 MiB) & .ifczip-Bomb-Schutz (Ratio <= 15:1)
+├── upload_guard.py         # Exklusiver Raw-Blob-Schreiber: Streaming file_sha256 (entpackte .ifc) + upload_archive_sha256, Größengrenze (350 MiB) & .ifczip-Bomb-Schutz (Ratio <= 15:1)
 └── dispatcher.py           # Valkey-Dispatch an Queue 'occt_ingest'
 
 src/worker/occt_ingestion/
-├── runner.py               # Prozess-Isolation, RLIMIT/Memory-Cap, 90s Bauteil-Watchdog
-├── stable_id_builder.py    # Finaler Algorithmus fuer ::ifc::, ::ifcdup::, ::sub::, ::res:: (ADR-004)
-├── health_analyzer.py      # Prüft alle 7 Health-Check-Kategorien + GLOBAL_ID_CHURN_DETECTED
+├── runner.py               # Prozess-Isolation, Profil-Cgroup-Memory + Swapfile-Support (kein RLIMIT_AS!), 90s Bauteil-Watchdog
+├── stable_id_builder.py    # Finaler Algorithmus fuer ::ifc::, ::ifcdup:: (inkl. NO_GEOM & Klon-Sortierung), ::sub::, ::res:: (ADR-004)
+├── health_analyzer.py      # Prüft alle 8 Health-Check-Codes (inkl. EXACT_GEOMETRY_CLONE & GLOBAL_ID_CHURN_DETECTED)
 ├── l0_extractor.py         # Schreibt elements_l0, properties_l0, relationships_l0 (unverändert!)
 ├── l0n_normalizer.py       # SI-Faktoren, Projekt-Matrix, OBB, Vertikalität, Manifold, Fingerprint
-└── gltf_bvh_builder.py     # Erzeugt chunk_*.glb, terrain_ifcsite.glb, mesh_manifest.json & occt_bvh.cache
+└── gltf_bvh_builder.py     # Streamt chunk_*.glb geschossweise auf Disk (schont 16-GB-RAM), terrain_ifcsite.glb, mesh_manifest.json & occt_bvh.cache
 ```
 
 ---

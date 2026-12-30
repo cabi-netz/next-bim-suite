@@ -56,7 +56,7 @@ src/worker/occt_modification/
 ## 5. Edge-Cases, Limits & Fehlercodes (`ProblemDetails`)
 - **Fast-Path ohne OCCT:** Sind bei einem `Refresh gefiltert` nur Regeln der Stufen 1 oder 4 betroffen, wird **kein** `OcctWorker`-Task eingereiht; der gesamte Lauf bleibt in `Polars` (`p95 < 5 s` bei 100k Elementen) und übernimmt bestehende `elements_l2`/`contact_surfaces_l2` per Referenz!
 - **Division durch Null in `ExpressionAst` (`div_safe`):** Liefert deterministisch `null` + Info-Flag in den Run-Metriken statt `NaN`/`Inf`.
-- **DIN 277 bei fehlenden `BGF`-Zonen:** Fehlen im Modell für ein Geschoss `BGF`-Objekte (`BGF = 0`, während `NRF > 0`), schreibt `din277_calculator` `KGF = null` (kein unphysikalischer Negativwert!) und überlässt den normativen Fehlerbefund (`DIN277_BGF_LESS_THAN_NRF`) sauber `M06`.
+- **DIN 277:2021-08 (`R` / `S` inkl. nicht überdeckter Sonderfälle) & `BGF`-Randfälle:** Sonderfall `S` umfasst normgerecht alle konstruktiv verbundenen, nicht allseitig vollständig umschlossenen Flächen (auch nicht überdeckte Balkone, Dachterrassen, Außentreppen). Fehlen im Modell für ein Geschoss jegliche `BGF`-Objekte, schreibt `din277_calculator` `KGF = null`; ist eine `BGF`-Zone modelliert, aber kleiner als `NRF` (`0 < BGF < NRF`), wird die negative Differenz `BGF - NRF` ausgewiesen und im nachgelagerten `VAL`-Lauf (`M06`) als Fehlerbefund `DIN277_BGF_LESS_THAN_NRF` gemeldet.
 - **Stufe-3-Öffnungsabzug bei raumübergreifenden Wänden:** Eine 10 m lange Flurwand grenzt an 3 Einzelräume à ~3,3 m und besitzt 3 Türen; `contact_surface_s3` schneidet jede Türöffnung geometrisch exakt gegen das jeweilige `space <-> wall`-Kontaktpolygon, sodass jedem Raum nur *seine* Tür abgezogen wird!
 
 ---

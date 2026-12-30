@@ -16,12 +16,12 @@ Da derselbe Container-Stack sowohl **1:1 lokal (`docker compose up`, auch offlin
 
 | Aktion / Ressource | `system_admin` | `project_coordinator` | `model_author` | `issue_reviewer` *(3. Instanz)* |
 |---|:---:|:---:|:---:|:---:|
-| Mandanten, Nutzer, KI-Modus & System-Wörterbuch/bSDD-Sync verwalten | **Ja** | — | — | — |
-| Projekt, 2×2-Profil, LBO-Parameter, Verfasser, Liefertypen, Plancodierung & LOIN-Matrix pflegen | **Ja** | **Ja** | Lesen | Lesen |
-| Projekt-Regeln erstellen (`Draft`), Live-3D-Preview ausführen & `Release` schalten | **Ja** | **Ja** | Lesen (+ eigene Draft-Tests in `WIP`) | Lesen |
-| Verfasser-Mapping-Profil bearbeiten & freigeben | **Ja** | **Ja** | **Ja** *(nur eigener Verfasser)* | Lesen |
-| IFC in `WIP` hochladen, Self-Check ausführen, `WIP -> Shared` freigeben | **Ja** | **Ja** | **Ja** *(nur eigene Slots)* | — |
-| Fremde `WIP`-Container anderer Verfasser einsehen (`Multi-User`) | — | — | **Nein (verborgen!)** | **Nein (verborgen!)** |
+| Mandanten, Nutzer, rechtlich erlaubte Mandanten-KI-Modi (`allowed_ai_policy_modes`) & System-Wörterbuch/bSDD-Sync verwalten | **Ja** | — | — | — |
+| Projekt, 2×2-Profil, Projekt-KI-Modus (innerhalb der Mandanten-Freigabe), LBO-Parameter, Verfasser, Liefertypen, Plancodierung & LOIN-Matrix pflegen | **Ja** | **Ja** | Lesen | Lesen |
+| Projekt-Regeln erstellen (`Draft`), System-Regelpakete übernehmen (`adopt-system`), Live-3D-Preview ausführen & `Release` schalten | **Ja** | **Ja** | Lesen (+ eigene Draft-Tests in `WIP`) | Lesen |
+| Verfasser-Mapping-Profil bearbeiten, per Preview prüfen & freigeben | **Ja** | **Ja** | **Ja** *(nur eigener Verfasser)* | Lesen |
+| IFC in `WIP` hochladen, Self-Check ausführen, `WIP -> Shared` freigeben | **Ja** | **Ja** *(eigene Slots)* | **Ja** *(nur eigene Slots)* | — |
+| Fremde `WIP`-Container anderer Verfasser einsehen (`Multi-User`, streng nach ISO 19650) | **Nein (verborgen!)** | **Nein (verborgen!)** | **Nein (verborgen!)** | **Nein (verborgen!)** |
 | Meilenstein-Abnahme `Shared -> Published` erteilen | **Ja** | **Ja** *(Single-User: Autor per 1-Klick)* | Nur in `Single-User` | Lesen |
 | Sammel-Issues anlegen & nach Korrektur-Upload als `Gelöst` markieren | **Ja** | **Ja** | **Ja** *(eigene Gewerke)* | **Ja** |
 | Issue `Re-Prüfung -> Schließung` (oder Rückweisung auf `Aktiv`) im `Multi-User`-Modus | **Ja** | Falls als 3. Instanz benannt | **Nein** *(Vier-Augen-Prinzip)* | **Ja** |
@@ -48,7 +48,7 @@ Die beiden Projekt-Flags `collaboration_mode` (`single_user | multi_user`) und `
 
 ```mermaid
 flowchart LR
-    UI["M12 AI-Wizard UI"] -->|"Nutzeranfrage (Text-to-Rule, Mapping-Vorschlag, Befund-Triage)"| POL{"M11 Policy-Gate (ai_policy_mode)"}
+    UI["M12 AI-Wizard UI"] -->|"Nutzeranfrage (Text-to-Rule, Mapping-Vorschlag, Befund-Triage, Regel-Plausibilität)"| POL{"M11 Policy-Gate (ai_policy_mode)"}
     POL -->|"Modus 1: no_ai"| BLOCK["403 AI_DISABLED_BY_PROJECT_POLICY (0 LLM-Calls)"]
     POL -->|"Modus 2 oder 3"| GUARD["PII-Redactor & Prompt-Injection-Sanitizer"]
     GUARD <-->|"Read-Only Auszüge (kein Voll-IFC, keine Rohgeometrie)"| MCP["In-Process-MCP Tool Registry (Python-intern, kein TCP-Port)"]
@@ -70,8 +70,8 @@ flowchart LR
 4. **Prompt-Injection-Abwehr:**
    - Alle aus IFC-Merkmalen oder hochgeladenen AIA-Texten stammenden Strings werden als nicht vertrauenswürdige Daten in streng getrennten XML-Datenblöcken (`<untrusted_bim_data>...</untrusted_bim_data>`) mit expliziter System-Instruktion übergeben.
    - Das LLM darf **keine freien Tool-Schleifen mit Seiteneffekten** ausführen, sondern muss ein striktes JSON-Objekt gemäß `Pydantic v2`-Zielschema (`Structured Outputs` / JSON-Schema-Grammar in Gemini, Claude, OpenAI, Mistral und vLLM) zurückliefern, das anschließend deterministisch durch den statischen `RuleIR`-Validator geprüft wird.
-5. **Technisches `Draft-Only`-Gate & Pflicht-Metadaten:**
-   - Die internen MCP-Write-Tools (`propose_rule_draft`, `propose_author_mapping_draft`, `propose_issue_triage_draft`) kennen auf Datenbankebene keinen Parameter für `lifecycle_state = 'released'`.
+5. **Technisches `Draft-Only`-Gate & Pflicht-Metadaten (4 Beratungs-Workflows):**
+   - Die 4 internen MCP-Write-Tools (`propose_rule_draft`, `propose_author_mapping_draft`, `propose_issue_triage_draft` sowie `propose_rule_plausibility_review` für den optionalen beratenden KI-Regel-Plausibilitätscheck mit `mutates_rule_ir = false`) kennen auf Datenbankebene keinen Parameter für `lifecycle_state = 'released'`.
    - Jeder KI-Entwurf enthält verpflichtend `confidence_pct` (`0..100`), `reasoning_summary_de`, `source_snippets[]` und einen Eintrag in `audit_logs` (`prompt_template_version`, `provider_id`, `model_id`, `redacted_input_sha256`, `draft_output_sha256`, später `approved_by_user_id` oder `rejected_by_user_id`).
 
 ---
@@ -89,21 +89,29 @@ flowchart LR
 - **Datensparsamkeit:** Verarbeitet werden ausschließlich geschäftliche Nutzerkonten (Name/Rolle/E-Mail) und Fachmodelle. In Tests, Fixtures, Demos und Dokumentation werden gemäß `AGENTS.md` §1 ausschließlich neutrale Fantasienamen („Max Beispiel“, „Projekt Alpha“, „Büro Beispiel Architektur“) genutzt.
 - **Zweistufiges Löschen:**
   1. *Projekt-Löschung (`DELETE /api/v1/projects/{project_id}` durch `system_admin` / Owner):* Soft-Delete-Quarantäne (`deleted_at`, 7 Tage Wiederherstellungsfrist gegen Fehlbedienung) → danach physischer Purge aller PostgreSQL-Datensätze (`ON DELETE CASCADE`) **und** physisches Löschen des gesamten `StoragePort`-Präfixes `tenants/{tenant_id}/projects/{project_id}/` (inkl. `L0`-IFC-Blobs, Parquet-Schichten, Meshes und Exporte).
-  2. *Nutzer-Ausscheiden (Recht auf Löschung Art. 17 DSGVO):* Konto wird deaktiviert, personenbezogene Felder (`email`, `display_name`) werden durch ein pseudonomisiertes Tombstone (`deleted-user-<short_hash>@invalid.local`) ersetzt, sodass gesetzliche bzw. projektrelevante Revisions-Historien (`SnapshotManifest`, `AuditLog`: *„Freigabe durch autorisierte Rolle `project_coordinator`“*) integer bleiben, ohne Personendaten fortzuführen.
+  2. *Nutzer-Ausscheiden (Recht auf Löschung Art. 17 DSGVO):* Konto wird deaktiviert, personenbezogene Felder (`email`, `display_name`) werden durch ein pseudonymisiertes Tombstone (`deleted-user-<short_hash>@invalid.local`) ersetzt, sodass gesetzliche bzw. projektrelevante Revisions-Historien (`SnapshotManifest`, `AuditLog`: *„Freigabe durch autorisierte Rolle `project_coordinator`“*) integer bleiben, ohne Personendaten fortzuführen. Während ein Projekt aktiv existiert, unterliegen `Archived`-Stände und `Snapshots` keiner automatischen Löschfrist (volle Bau-Revisionssicherheit).
 
 ---
 
 ## 6. Dual-Mode-Betrieb, Hardware-Profile & Skalierungspfad
 
-### Ein `docker-compose.yml` für Lokal & EU-VPS
-| Service | Image / Basis | Aufgabe | Ressourcen-Budget (EU-VPS 8 vCPU / 32 GB RAM) |
-|---|---|---|---|
-| `proxy` | `caddy:2-alpine` | Auto-HTTPS (Let's Encrypt auf VPS / Self-Signed oder `localhost` lokal), statisches Frontend-Bundle, Request-Size-Guard | 0.5 vCPU / 256 MB RAM |
-| `api` | `python:3.12-slim` (`uv`) | FastAPI Modular Monolith (`M01`–`M11`), SSE-Streaming, schnelle Polars-Abfragen | 2.0 vCPU / 4 GB RAM |
-| `worker-tabular` | dasselbe Backend-Image | Asynchrone Polars-Läufe (`M04`/`M05`/`M09`), Typst-PDF, Excel, OpenCDE-Sync | 1.5 vCPU / 6 GB RAM |
-| `worker-occt` | Backend-Image + `ifcopenshell / ifctester / bcf` | Prozessisolierte C++/OCCT-Jobs (`M03`/`M05` Stufe 2–3/`M06` Geometrie & `ifctester`/`M09` MVD) mit `max_tasks_per_child=25` | 3.0 vCPU / **12–14 GB RAM** (hartes Limit!) |
-| `postgres` | `postgres:16-alpine` | DIM/AUX-Datenbank mit RLS + vorinstalliertem Wörterbuch- & Regel-Seed | 1.0 vCPU / 3 GB RAM |
-| `valkey` | `valkey/valkey:8-alpine` | Prioritäts-Queues (*kleinste Gruppe zuerst*), SSE-PubSub, Idempotenz-Cache | 0.5 vCPU / 1 GB RAM |
+### Ein `docker-compose.yml` mit 3 Ressourcen-Profilen (`local-16g`, `vps-24g`, `vps-32g`)
+Derselbe 6-Container-Stack wird über `NBS_RESOURCE_PROFILE` (Default lokal: `local-16g`) auf das jeweilige Zielsystem abgestimmt:
+
+| Service | Image / Basis | Aufgabe | **`local-16g`** *(16-GB-Mac/Win ohne offenes CAD + Swapfile)* | **`vps-24g`** *(EU-VPS 8 vCPU / 24 GB)* | **`vps-32g`** *(EU-VPS 8 vCPU / 32 GB)* |
+|---|---|---|---|---|---|
+| `proxy` | `caddy:2-alpine` | Auto-HTTPS / `localhost`, Static SPA, Upload-Guard | 0.25 vCPU / `128 MB` | 0.5 vCPU / `256 MB` | 0.5 vCPU / `256 MB` |
+| `api` | `python:3.12-slim` (`uv`) | FastAPI Monolith (`M01`–`M11`), SSE, schnelle Polars-Reads | 1.0 vCPU / `1.5 GB` | 1.5 vCPU / `3.0 GB` | 2.0 vCPU / `4.0 GB` |
+| `worker-tabular` | dasselbe Backend-Image | Polars-DAG (`M04`/`M05`/`M09`), Typst-PDF, Excel, OpenCDE | 1.0 vCPU / `2.0 GB` (`concurrency=1`) | 1.5 vCPU / `4.0 GB` (`concurrency=2`) | 1.5 vCPU / `6.0 GB` (`concurrency=2`) |
+| `worker-occt` | Backend-Image + `ifcopenshell / ifctester / bcf` | Prozessisolierte C++/OCCT-Jobs (`max_tasks_per_child=25`, `90 s` Bauteil-Watchdog, **kein `RLIMIT_AS`**) | 2.0 vCPU / **`8.0 GB` RAM + Swap bis `20 GB`** (`concurrency=1`, Chunk-Streaming) | 3.0 vCPU / **`11.0 GB` RAM** (`concurrency=1`, + Swap-Reserve) | 2.5 vCPU / **`14.0 GB` RAM** (`concurrency=1..2`, z. B. `2×7 GB` Shards) |
+| `postgres` | `postgres:16-alpine` | DIM/AUX-DB mit RLS + Wörterbuch-/Regel-Seed | 0.5 vCPU / `512 MB` | 1.0 vCPU / `2.5 GB` | 1.0 vCPU / `3.5 GB` |
+| `valkey` | `valkey/valkey:8-alpine` | Prioritäts-Queues (*kleinste Gruppe zuerst*), SSE-PubSub | 0.25 vCPU / `256 MB` | 0.5 vCPU / `1.0 GB` | 0.5 vCPU / `1.0 GB` |
+| **Summe Container-Caps** | — | *(Idle-Verbrauch `local-16g` gesamt `< 900 MB`; Rest frei für OS & Browser-3D)* | **5.0 vCPU / `12.4 GB` Peak-RAM (+ SSD-Swap)** | **8.0 vCPU / `21.8 GB` RAM** *(~2.2 GB OS-Headroom)* | **8.0 vCPU / `28.8 GB` RAM** *(~3.2 GB OS-Headroom)* |
+
+- **Architektonische Funktionsweise auf 16-GB-Mac/Windows-PCs (`local-16g`, Randbedingung: kein CAD parallel geöffnet, `ASM-16`):**
+  1. Da Betriebssystem und Browser (`Three.js` mit gechunkten `.glb`-Meshes) ohne offenes CAD ~4–5 GB benötigen, stehen der lokalen Container-VM (OrbStack / Docker Desktop / WSL2; empfohlene VM-Zuweisung `10–12 GB RAM` + `>= 12 GB Swapfile`) genügend Reserven bereit.
+  2. `worker-occt` arbeitet streng sequentiell (`concurrency = 1`) und streamt glTF-Chunks sowie Parquet-Schichten geschossweise auf SSD, sodass kleine und mittlere Modelle komplett im physischen RAM durchlaufen.
+  3. Übersteigt ein großes IFC-Modell (~200–300 MB) das physische RAM-Fenster, erlaubt `memswap_limit: 20g` (und der bewusste Verzicht auf `RLIMIT_AS`) das kontrollierte Auslagern auf das SSD-Swapfile, während der `90 s`-Einzelbauteil-Timeout defekte Endlos-CSG-Körper abbricht, bevor das System ins Swap-Thrashing gerät.
 
 - **Ausbaupfad Stufe L & Self-Hosting-Bundle:** Durch Umstellen von `NBS_STORAGE_BACKEND=s3` (Managed EU-S3), `DATABASE_URL` (Managed PostgreSQL) und horizontale Skalierung von `worker-occt` wächst derselbe Code ohne Architektur-Umbau auf Cloud-SaaS-Größe — und bleibt als **offline-fähiges Self-Hosting-Docker-Bundle** (mit KI-Modus 1 oder 3 und vorinstalliertem DB-Wörterbuch) für datensensible Büros oder Behörden auslieferbar.
 

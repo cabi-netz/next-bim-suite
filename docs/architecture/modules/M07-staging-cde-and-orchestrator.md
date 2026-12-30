@@ -12,19 +12,21 @@
 ## 2. Öffentliche Verträge & Schnittstellen (Contracts-First)
 
 ### 2.1 HTTP- & SSE-Endpunkte (`contracts/openapi.yaml`)
-- `POST /api/v1/projects/{project_id}/uploads` (`Idempotency-Key`)
-- `GET /api/v1/projects/{project_id}/slots`, `GET /api/v1/projects/{project_id}/revisions/{revision_id}`
+- `POST /api/v1/projects/{project_id}/uploads` (`Idempotency-Key`, inkl. `save_previous_wip_as_snapshot`)
+- `GET /api/v1/projects/{project_id}/slots` (inkl. `has_active_wip_revision`), `GET /api/v1/projects/{project_id}/revisions/{revision_id}`
 - `GET /api/v1/projects/{project_id}/revisions/{revision_id}/health-report`
 - `GET /api/v1/projects/{project_id}/revisions/{revision_id}/meshes/manifest`
 - `GET /api/v1/projects/{project_id}/revisions/{revision_id}/elements/{stable_element_id}/trace`
 - `POST /api/v1/projects/{project_id}/revisions/{revision_id}/runs` (`Refresh gefiltert` ab `MAP | MOD | VAL`)
 - `GET /api/v1/projects/{project_id}/revisions/{revision_id}/runs/{run_id}/events` (`text/event-stream`)
-- `POST /api/v1/projects/{project_id}/revisions/{revision_id}/cde-transition` (`WIP -> Shared -> Published`)
+- `POST /api/v1/projects/{project_id}/revisions/{revision_id}/cde-transition` (`WIP -> Shared -> Published`; `Archived` erfolgt ausschließlich automatisch bei Ablösung einer `Shared`/`Published`-Revision!)
 - `GET /api/v1/projects/{project_id}/snapshots`, `POST /api/v1/projects/{project_id}/snapshots` (manueller `WIP_checkpoint`)
 
-### 2.2 Publizierte Domänen-Events (`M00 EventBusPort`)
-- `RevisionValidatedEvent(tenant_id, project_id, slot_code, revision_id, pipeline_run_id, l3_findings_parquet_key)`
-- `RevisionSharedEvent(tenant_id, project_id, slot_code, revision_id, snapshot_id)`
+### 2.2 Konsumierte & Publizierte Domänen-Events (`M00 EventBusPort`)
+- **Abonniert (DAG-konform `7 > 2`, `7 > 4`):** `M02.RuleReleasedEvent`, `M02.LoinMatrixUpdatedEvent` und `M04.MappingProfileReleasedEvent` → triggert automatisch `Refresh gefiltert` ab der betroffenen Stufe (`VAL`, `MOD` oder `MAP`), ohne dass `M02` oder `M04` `M07` importieren müssen!
+- **Publiziert:**
+  - `RevisionValidatedEvent(tenant_id, project_id, slot_code, revision_id, pipeline_run_id, l3_findings_parquet_key)`
+  - `RevisionSharedEvent(tenant_id, project_id, slot_code, revision_id, snapshot_id)`
 
 ---
 
@@ -45,15 +47,15 @@ src/backend/modules/m07_staging_cde/
 
 ## 4. Datenhoheit & Persistenz-Zugriff
 - **Exklusiver Schreibbesitz (PostgreSQL):** `model_container_slots`, `model_revisions`, `pipeline_runs`, `snapshots`.
-- **Exklusiver Schreibbesitz (`StoragePort`):** `snapshots/{snapshot_id}/manifest.json` (plus initiale Ablage des unveränderlichen Raw-IFC-Blobs vor Übergabe an `M03`).
-- **Sichtbarkeits-Filter (`Multi-User`):** Jede Abfrage auf `model_revisions` filtert fremde `cde_state = 'WIP'`-Revisionen anderer Verfasser technisch auf SQL-Query-Ebene heraus (`WHERE cde_state != 'WIP' OR author_id = :caller_author_id OR :is_coordinator`).
+- **Exklusiver Schreibbesitz (`StoragePort`):** `snapshots/{snapshot_id}/manifest.json` (inkl. gepinntem `pipeline_run_id`, `reference_snapshot_id` und `author_mapping_version_id` für alle `shared_reference`-Modelle; das Schreiben des unveränderlichen Raw-IFC-Blobs delegiert `M07` synchron an `M03.upload_guard`, das den exklusiven Schreibbesitz für `blobs/ifc/*` hält!).
+- **Sichtbarkeits-Filter (`Multi-User`, streng nach ISO 19650):** Jede Abfrage auf `model_revisions` und `model_container_slots` verbirgt fremde `cde_state = 'WIP'`-Revisionen anderer Verfasser technisch auf SQL-Query-Ebene **auch vor dem Projektkoordinator** (`WHERE cde_state != 'WIP' OR author_id = ANY(:caller_author_ids)`).
 
 ---
 
 ## 5. Edge-Cases, Limits & Fehlercodes (`ProblemDetails`)
 - **`422 NAMING_CONVENTION_VIOLATION` (nur in `Governance`):** Upload ohne valide Plancodierung liefert strukturierte Segment-Fehler für den Pflicht-Korrektur-Dialog, bevor ein Slot angelegt wird.
 - **`409 QUALITY_GATE_BLOCKED`:** Übergang `WIP -> Shared` im `Governance`-Modus mit `l3_blocking_error_count > 0` ohne gesetztes `override_reason` (`minLength: 15`). Wird `override_reason` angegeben, schreibt `M07` verpflichtend einen `QUALITY_GATE_OVERRIDE`-Eintrag ins `AuditLog` (`M01`) und in `SnapshotManifest.quality_gate`.
-- **Atomare Auto-Archivierung im selben Slot:** Erreicht Revision `N` den Status `Shared`, wird die bisherige `Shared`-Revision `N-1` desselben `model_container_slots` in derselben PostgreSQL-Transaktion auf `Archived` umgestellt (ihr eingefrorenes `SnapshotManifest` bleibt unangetastet).
+- **Atomare Auto-Archivierung vs. ungeteilte `WIP`-Ersetzung im selben Slot:** Erreicht Revision `N` den Status `Shared` (bzw. `Published`), wird die bisherige `Shared`- (bzw. `Published`-)Revision desselben `model_container_slots` in derselben PostgreSQL-Transaktion auf `Archived` umgestellt (ohne automatische Löschfrist während der Projektlaufzeit). Lädt ein Autor dagegen einen neuen `WIP`-Stand in einen Slot mit noch ungeteiltem `WIP`-Stand hoch, wandert der verworfene `WIP`-Vorversuch **nicht** ins offizielle `Archived`-Journal, sondern wird auf `is_superseded_wip = true` gesetzt — sofern `save_previous_wip_as_snapshot = true` übergeben wurde, friert `M07` zuvor automatisch einen `WIP_checkpoint`-Snapshot des alten `WIP`-Stands ein.
 - **Gleichzeitige Uploads im selben Slot:** `SELECT ... FOR UPDATE` auf `model_container_slots` verhindert Race-Conditions bei `revision_seq`.
 
 ---

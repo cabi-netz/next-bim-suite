@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: next-bim-suite (aka BimCore) Prototype API
-  version: 0.1.0-arch
-  summary: Verbindlicher Contracts-First OpenAPI-3.1-Vertrag aller Module (M01-M11) des Prototyps
+  version: 0.0.0-arch
+  summary: Verbindlicher Contracts-First OpenAPI-3.1-Vertrag aller Module (M01-M11) auf Vor-Prototyp-Stand v0.0.0 (Ziel v0.1.0)
   description: >
     REST- und SSE-Schnittstelle des modularen Monolithen. Alle Endpunkte setzen Mandanten-Isolation
     (TenantContext + PostgreSQL RLS + StoragePort) durch und geben Fehler im RFC-9457-Format
@@ -61,10 +61,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status, engine_digest]
+                required: [status, engine_container_digest]
                 properties:
                   status: { type: string, const: ok }
-                  engine_digest: { type: string }
+                  engine_container_digest: { type: string }
 
   /auth/login:
     post:
@@ -165,18 +165,19 @@ paths:
               schema: { $ref: "#/components/schemas/ProjectDTO" }
     patch:
       tags: [M01-Auth-Projects]
-      summary: 2x2-Profil, KI-Policy oder LBO-Pflichtparameter aktualisieren
+      summary: 2x2-Profil, KI-Policy (innerhalb der Mandanten-Freigabe) oder LBO-Pflichtparameter partiell aktualisieren
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ProjectCreateRequest" }
+            schema: { $ref: "#/components/schemas/ProjectPatchRequest" }
       responses:
         "200":
           description: Aktualisiert
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ProjectDTO" }
+        "403": { $ref: "#/components/responses/ProblemError" }
     delete:
       tags: [M01-Auth-Projects]
       summary: Projekt DSGVO-konform loeschen (Soft-Delete-Quarantaene + StoragePort-Purge)
@@ -187,6 +188,45 @@ paths:
       responses:
         "202":
           description: Loeschung eingeleitet
+
+  /tenant/settings:
+    get:
+      tags: [M01-Auth-Projects]
+      summary: Mandantenweite Einstellungen & rechtlich freigegebene KI-Modi abrufen
+      responses:
+        "200":
+          description: Mandanten-Settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TenantSettingsDTO" }
+    patch:
+      tags: [M01-Auth-Projects]
+      summary: Mandantenweit erlaubte KI-Modi (z. B. nach AVV-Abschluss) & Mandanten-Settings pflegen (nur system_admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TenantSettingsDTO" }
+      responses:
+        "200":
+          description: Mandanten-Settings aktualisiert
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TenantSettingsDTO" }
+        "403": { $ref: "#/components/responses/ProblemError" }
+
+  /use-cases:
+    get:
+      tags: [M01-Auth-Projects]
+      summary: Katalog der Anwendungsfaelle (UC-01..UC-25) inkl. Prototyp-Scope-Status abrufen
+      responses:
+        "200":
+          description: Use-Case-Katalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/UseCaseCatalogEntryDTO" }
 
   /notifications:
     get:
@@ -370,14 +410,19 @@ paths:
       - $ref: "#/components/parameters/ProjectId"
     get:
       tags: [M02-Requirements-Rules]
-      summary: Gemeinsame Regel-Uebersichtsliste (Typen 'simple' und 'node_based' gemeinsam) abrufen
+      summary: Gemeinsame Regel-Uebersichtsliste (Typen 'simple' und 'node_based' gemeinsam; optional inkl. schreibgeschuetzter Einblendung aktiver Verfasser-Mapping-Regeln) abrufen
       parameters:
         - name: rule_stage
           in: query
-          schema: { type: string }
+          schema:
+            type: string
+            enum: [enrichment_s1, enrichment_s2, enrichment_s3, enrichment_s4, validation, mvd_filter]
         - name: editor_mode
           in: query
           schema: { type: string, enum: [simple, node_based] }
+        - name: include_readonly_mapping_rules
+          in: query
+          schema: { type: boolean, default: true }
       responses:
         "200":
           description: Gemeinsame Regel-Liste
@@ -465,20 +510,47 @@ paths:
               schema: { $ref: "#/components/schemas/RuleRecordDTO" }
         "409": { $ref: "#/components/responses/ProblemError" }
 
-  /projects/{project_id}/rules/import-ids:
+  /projects/{project_id}/rulesets/adopt-system:
     parameters:
       - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [M02-Requirements-Rules]
-      summary: buildingSMART IDS 1.0 XML importieren und als Draft-Regeln in RuleIR uebersetzen
+      summary: Schreibgeschuetztes System-Regelpaket (z. B. DIN 277 oder Bundesland-Vorlage) als bearbeitbare, sofort aktive ('released') Projektkopie uebernehmen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [system_ruleset_code]
+              properties:
+                system_ruleset_code: { type: string }
+      responses:
+        "201":
+          description: Kopierte Projektregeln (sofort 'released'; wechseln erst bei inhaltlicher Aenderung in 'draft' mit 3D-Preview-Pflicht)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RuleRecordDTO" }
+
+  /projects/{project_id}/rules/import:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      tags: [M02-Requirements-Rules]
+      summary: Strukturierte Regeln aus IDS 1.0 XML, JSON-Regel-IR oder Excel (.xlsx) als Draft-Regeln importieren
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
-              required: [file]
+              required: [format, file]
               properties:
+                format:
+                  type: string
+                  enum: [ids_xml, rule_ir_json, excel_xlsx]
                 file: { type: string, format: binary }
       responses:
         "201":
@@ -488,6 +560,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/RuleRecordDTO" }
+        "422": { $ref: "#/components/responses/ProblemError" }
 
   /projects/{project_id}/migrations/cset-preview:
     parameters:
@@ -508,15 +581,42 @@ paths:
                   is_stub_mock: { type: boolean, const: true }
                   preview_note_de: { type: string }
 
-  /authors/{author_id}/mapping-profile:
+  /mapping-profiles:
+    get:
+      tags: [M04-Mapping-Validator]
+      summary: Mandantenweite, projektuebergreifend wiederverwendbare Verfasser-Mapping-Profile auflisten
+      responses:
+        "200":
+          description: Liste der Verfasser-Mapping-Profile
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AuthorMappingProfileDTO" }
+    post:
+      tags: [M04-Mapping-Validator]
+      summary: Neues mandantenweites Verfasser-Mapping-Profil anlegen (z. B. in Prozess 0 vor Erst-Upload)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AuthorMappingProfileSaveRequest" }
+      responses:
+        "201":
+          description: Verfasser-Mapping-Profil angelegt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthorMappingProfileDTO" }
+
+  /mapping-profiles/{profile_id}:
     parameters:
-      - name: author_id
+      - name: profile_id
         in: path
         required: true
         schema: { type: string, format: uuid }
     get:
       tags: [M04-Mapping-Validator]
-      summary: Aktives & Draft-Mapping-Profil eines Verfassers aus PostgreSQL abrufen
+      summary: Aktive & Draft-Version eines Verfasser-Mapping-Profils aus PostgreSQL abrufen
       responses:
         "200":
           description: Verfasser-Mapping-Profil
@@ -525,15 +625,73 @@ paths:
               schema: { $ref: "#/components/schemas/AuthorMappingProfileDTO" }
     put:
       tags: [M04-Mapping-Validator]
-      summary: Neue Version des Verfasser-Mapping-Profils freigeben
+      summary: Neue Version des Verfasser-Mapping-Profils als Draft speichern oder freigeben (erfordert PreviewReceipt sobald ein Modell des Verfassers vorliegt)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/AuthorMappingProfileDTO" }
+            schema: { $ref: "#/components/schemas/AuthorMappingProfileSaveRequest" }
       responses:
         "200":
-          description: Neue Profil-Version aktiviert
+          description: Profil-Version gespeichert bzw. freigegeben (triggert MappingProfileReleasedEvent fuer Refresh gefiltert)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthorMappingProfileDTO" }
+        "409": { $ref: "#/components/responses/ProblemError" }
+
+  /projects/{project_id}/revisions/{revision_id}/mapping-suggestions:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/RevisionId"
+    get:
+      tags: [M04-Mapping-Validator]
+      summary: Rein deterministische Mapping-Vorschlaege fuer ungemappte Strukturen (IFC-Standardklassen/-Psets & Woerterbuch-Abgleich; funktioniert 100% im Modus 'no_ai')
+      responses:
+        "200":
+          description: Deterministische Mapping-Draft-Vorschlaege zur Nutzerpruefung
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revision_id, deterministic_only, suggested_rules]
+                properties:
+                  revision_id: { type: string, format: uuid }
+                  deterministic_only: { type: boolean, const: true }
+                  suggested_rules:
+                    type: array
+                    items: { $ref: "./rule-ir.schema.json" }
+
+  /projects/{project_id}/revisions/{revision_id}/mapping-preview:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/RevisionId"
+    post:
+      tags: [M04-Mapping-Validator]
+      summary: Live-3D-/Klassifizierungs-Preview eines Draft-Mapping-Profils auf einer Modell-Revision ausfuehren (erzeugt PreviewReceipt)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profile_id, dictionary_id, mapping_rules]
+              properties:
+                profile_id: { type: string, format: uuid }
+                dictionary_id: { type: string, format: uuid }
+                mapping_rules:
+                  type: array
+                  items: { $ref: "./rule-ir.schema.json" }
+      responses:
+        "200":
+          description: Vorschau-Klassifizierungsreport mit 3D-Highlights & signiertem PreviewReceipt fuer Freigabe
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [preview_receipt, classification_report]
+                properties:
+                  preview_receipt: { $ref: "#/components/schemas/PreviewReceiptDTO" }
+                  classification_report: { $ref: "#/components/schemas/ClassificationReportDTO" }
 
   /projects/{project_id}/uploads:
     parameters:
@@ -553,6 +711,10 @@ paths:
                 file:
                   type: string
                   format: binary
+                save_previous_wip_as_snapshot:
+                  type: boolean
+                  default: false
+                  description: Optional vor Ersetzen eines vorhandenen ungeteilten WIP-Stands einen WIP_checkpoint-Snapshot einfrieren (nur wirksam, falls im Slot ein aktiver WIP-Stand existiert; sonst im UI ausgegraut)
                 manual_slot_override:
                   type: object
                   description: Pflichtkorrektur-Zuordnung falls Governance-Plancodierung vorher 422 meldete
@@ -575,10 +737,15 @@ paths:
       - $ref: "#/components/parameters/ProjectId"
     get:
       tags: [M07-Staging-CDE]
-      summary: Logische Modell-Container-Slots inkl. aktiver WIP/Shared/Published-Stände auflisten
+      summary: Logische Modell-Container-Slots inkl. aktiver WIP/Shared/Published-Staende auflisten (fremde WIP-Staende in Multi-User auch vor Koordinator verborgen)
       responses:
         "200":
-          description: Container-Slots des Projekts (fremde WIP-Stände in Multi-User gefiltert)
+          description: Container-Slots des Projekts (inkl. has_active_wip_revision fuer Upload-Snapshot-Option)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ModelContainerSlotDTO" }
 
   /projects/{project_id}/revisions/{revision_id}:
     parameters:
@@ -754,7 +921,8 @@ paths:
               properties:
                 target_cde_state:
                   type: string
-                  enum: [Shared, Published, Archived]
+                  enum: [Shared, Published]
+                  description: Archived ist kein manueller Zielzustand, sondern erfolgt automatisch bei Ablösung einer Shared-/Published-Revision im selben Slot
                 milestone_id:
                   type: [string, "null"]
                   format: uuid
@@ -989,6 +1157,7 @@ paths:
                     - mvd_ifc_schema_preserving
                     - ids_semantic_subset
                     - ruleset_json
+                    - ruleset_excel
                     - gaeb_ava_dummy
                 revision_id: { type: [string, "null"], format: uuid }
                 snapshot_id: { type: [string, "null"], format: uuid }
@@ -1059,8 +1228,13 @@ paths:
               properties:
                 task_kind:
                   type: string
-                  enum: [text_to_rule_draft, author_mapping_draft, issue_triage_draft]
+                  enum:
+                    - text_to_rule_draft
+                    - author_mapping_draft
+                    - issue_triage_draft
+                    - rule_plausibility_review
                 user_prompt: { type: string, maxLength: 8000 }
+                context_rule_id: { type: [string, "null"], format: uuid }
                 context_revision_id: { type: [string, "null"], format: uuid }
                 context_finding_ids:
                   type: array
@@ -1147,6 +1321,35 @@ components:
             type: string
             enum: [system_admin, project_coordinator, model_author, issue_reviewer]
 
+    TenantSettingsDTO:
+      type: object
+      required: [allowed_ai_policy_modes]
+      properties:
+        allowed_ai_policy_modes:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [no_ai, eu_cloud_avv, local_llm]
+          description: Vom system_admin mandantenweit freigegebene KI-Modi; Projektkoordinator waehlt daraus je Projekt
+        default_mapping_coverage_gate_pct:
+          type: number
+          default: 95.0
+        settings_json:
+          type: object
+
+    UseCaseCatalogEntryDTO:
+      type: object
+      required: [use_case_code, title_de, priority, prototype_scope]
+      properties:
+        use_case_code: { type: string, pattern: "^UC-[0-9]{2}$" }
+        title_de: { type: string }
+        priority: { type: integer }
+        prototype_scope:
+          type: string
+          enum: [prototype_core_full, prototype_core_sample, click_dummy_stub_mock, later, out_of_scope]
+
     ProjectCreateRequest:
       type: object
       required: [project_code, name]
@@ -1164,6 +1367,28 @@ components:
         max_building_height_m: { type: [number, "null"] }
         reference_elevation_m: { type: [number, "null"] }
         site_boundary_geojson: { type: [object, "null"] }
+        active_use_case_codes:
+          type: array
+          items: { type: string, pattern: "^UC-[0-9]{2}$" }
+
+    ProjectPatchRequest:
+      type: object
+      properties:
+        name: { type: string }
+        collaboration_mode: { type: string, enum: [single_user, multi_user] }
+        governance_mode: { type: string, enum: [quickstart, governance] }
+        ai_policy_mode: { type: string, enum: [no_ai, eu_cloud_avv, local_llm] }
+        llm_provider_profile:
+          type: [string, "null"]
+          enum: [gemini_vertex_eu, claude_eu, azure_openai_eu, mistral_eu, local_vllm, local_ollama, null]
+        federal_state: { type: [string, "null"] }
+        building_class: { type: [string, "null"] }
+        max_building_height_m: { type: [number, "null"] }
+        reference_elevation_m: { type: [number, "null"] }
+        site_boundary_geojson: { type: [object, "null"] }
+        active_use_case_codes:
+          type: array
+          items: { type: string, pattern: "^UC-[0-9]{2}$" }
 
     ProjectDTO:
       allOf:
@@ -1313,19 +1538,61 @@ components:
           type: array
           items: { type: object }
 
+    AuthorMappingProfileSaveRequest:
+      type: object
+      required: [office_standard_name, author_discipline_key, dictionary_id, mapping_rules, release]
+      properties:
+        office_standard_name: { type: string }
+        author_discipline_key: { type: string }
+        dictionary_id: { type: string, format: uuid }
+        mapping_rules:
+          type: array
+          items: { $ref: "./rule-ir.schema.json" }
+        release:
+          type: boolean
+          default: false
+        preview_receipt:
+          anyOf:
+            - { $ref: "#/components/schemas/PreviewReceiptDTO" }
+            - { type: "null" }
+          description: Pflicht bei release=true sobald mindestens eine Modell-Revision fuer dieses Profil/Verfasser vorliegt; in Prozess 0 vor Erst-Upload optional
+
     AuthorMappingProfileDTO:
       type: object
-      required: [id, author_id, version_number, status, dictionary_id, mapping_rules]
+      required: [id, office_standard_name, author_discipline_key, version_number, status, verification_state, dictionary_id, mapping_rules]
       properties:
         id: { type: string, format: uuid }
-        author_id: { type: string, format: uuid }
         office_standard_name: { type: string }
+        author_discipline_key: { type: string }
+        context_project_author_id:
+          type: [string, "null"]
+          format: uuid
+          description: Optionaler Projekt-Verfasser-Kontext (Verknuepfung erfolgt ueber authors_disciplines.active_mapping_profile_id)
         version_number: { type: integer }
         status: { type: string, enum: [draft, released, archived] }
+        verification_state:
+          type: string
+          enum: [preview_verified, pending_first_upload_check]
         dictionary_id: { type: string, format: uuid }
         mapping_rules:
           type: array
           items: { type: object }
+
+    ModelContainerSlotDTO:
+      type: object
+      required: [slot_uuid, slot_code, author_id, delivery_type_id, has_active_wip_revision]
+      properties:
+        slot_uuid: { type: string, format: uuid }
+        slot_code: { type: string, description: "Unveraenderlicher <slot_id>-Praefix ≡ container_slot_id" }
+        author_id: { type: string, format: uuid }
+        delivery_type_id: { type: string, format: uuid }
+        spatial_ref_code: { type: string }
+        has_active_wip_revision:
+          type: boolean
+          description: Steuert im Upload-Dialog, ob 'Vorherigen WIP-Stand als Zwischen-Snapshot sichern' aktivierbar oder ausgegraut ist
+        current_wip_revision_id: { type: [string, "null"], format: uuid }
+        current_shared_revision_id: { type: [string, "null"], format: uuid }
+        current_published_revision_id: { type: [string, "null"], format: uuid }
 
     ModelRevisionDTO:
       type: object
@@ -1335,7 +1602,12 @@ components:
         slot_code: { type: string }
         revision_seq: { type: integer }
         original_filename: { type: string }
-        file_sha256: { type: string }
+        file_sha256:
+          type: string
+          description: SHA-256 des entpackten kanonischen .ifc-Byte-Streams
+        upload_archive_sha256:
+          type: [string, "null"]
+          description: Optionaler SHA-256 des hochgeladenen .ifczip-Containers
         ifc_schema: { type: string, enum: [IFC2X3, IFC4] }
         cde_state:
           type: string
@@ -1417,14 +1689,17 @@ components:
 
     TwoStepDeltaResultDTO:
       type: object
-      required: [snapshot_a_id, snapshot_b_id, rules_changed_between_snapshots, delta_cad, delta_rule]
+      required: [snapshot_a_id, snapshot_b_id, rules_changed_between_snapshots, engine_digest_changed, delta_cad, delta_rule]
       properties:
         snapshot_a_id: { type: string, format: uuid }
         snapshot_b_id: { type: string, format: uuid }
         rules_changed_between_snapshots: { type: boolean }
+        engine_digest_changed:
+          type: boolean
+          description: True falls engine_container_digest zwischen Manifest A und Manifest B gewechselt hat (Transparenzhinweis; deaktiviert Fast-Path)
         delta_cad:
           type: object
-          description: "(Modell_B, Regeln_A) minus (Modell_A, Regeln_A)"
+          description: "(Models_B, Governance_A) minus (Models_A, Governance_A) — umfasst eigene und ggf. geaenderte Shared-Referenzmodell-Aenderungen bei konstantem Regelwerk A"
           required: [added_elements, deleted_elements, modified_elements, quantity_diffs, finding_diffs]
           properties:
             added_elements: { type: integer }

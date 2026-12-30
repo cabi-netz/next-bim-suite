@@ -10,15 +10,15 @@ Der **Golden Path** ist das verbindliche Abnahme-Szenario, das alle `Prototyp-Ke
 
 ```mermaid
 flowchart TD
-    GP0["Schritt 0 (M01 + M02): Projekt Alpha anlegen (Multi-User + Governance, Bundesland DE-SN, GK3, max_building_height_m=16.0), Verfasser ARC & HLS, 15-teilige Plancodierung & LOIN-Matrix aktivieren"]
+    GP0["Schritt 0 (M01 + M02): Projekt Alpha anlegen (Multi-User + Governance, Bundesland DE-SN -> System-Regelpaket via adopt-system sofort als 'released' übernehmen, GK3, max_building_height_m=16.0), Verfasser ARC & HLS, 15-teilige Plancodierung & LOIN-Matrix aktivieren"]
     GP1["Schritt 1 (M07 -> M03 -> M04 -> M05 -> M06): TGA-Referenzmodell PRJ01-...-HLS-...-FM-TGA-...-00-E.ifc hochladen -> WIP -> Self-Check OK -> Freigabe auf Shared (Snapshot TGA_S1)"]
     GP2["Schritt 2 (M07 -> M03): Architekturmodell PRJ01-...-ARC-...-FM-ARC-...-00-E.ifc (inkl. Räumen, Fenstern, Türen, IfcSite-Hanggelände & 1 simulierten Duplikat-GUID) hochladen -> WIP"]
     GP3["Schritt 3 (M04): Verfasser-Mapping ARC -> L1 Mapped + Unabhängiger 4-fach-Zweitvalidator -> Klassifizierungs-Report prüfen & bestätigen"]
     GP4["Schritt 4 (M05): 4-Stufen-Anreicherung -> Stufe 1 (Malerfläche), Stufe 2 (virtueller Wandputz ::virt:: + Sockelleiste), Stufe 3 (Wand<->Raum netto), Stufe 4 (Mengen & volle DIN 277 R/S: KGF = BGF - NRF)"]
     GP5["Schritt 5 (M06): Prüfung -> LOIN/IDS (UC-03), 5 LBO-Regeln inkl. IfcSite-Z-Raycast (UC-06) & 2-Modell-Hard-Clash ARC vs. TGA-Shared (UC-01) -> L3 Validated"]
     GP6["Schritt 6 (M12 + M08 + M11): 3D-Split-Screen (Klick auf ::virt:: öffnet Regel-Pop-up; DIN-277-Tabelle filtert 3D), Clash-Zone zu Sammel-Issue (N->1) bündeln, optionale KI-Triage (Draft), BCF-Export"]
-    GP7["Schritt 7 (M02 + M07): Regel-Änderung via Form-Wizard -> Live-3D-Preview (PreviewReceipt) -> Release -> 'Refresh gefiltert' (nur VAL in < 3 s ohne Re-Parsing!)"]
-    GP8["Schritt 8 (M07 + M08 + M09 + M10): Korrigiertes ARC-Modell Index 01 hochladen -> Auto-Vorschlag Issue 'Gelöst' -> 3. Instanz schließt Issue -> WIP -> Shared -> Published (Snapshot ARC_P2) -> 2-Schritt-Delta (ARC_S1 vs. ARC_P2 trennt CAD vs. Regel) -> Typst-PDFs (Issue & Mengen), Excel, MVD-IFC & OpenCDE-Sync"]
+    GP7["Schritt 7 (M02 -> EventBus -> M07): Regel-Änderung via Form-Wizard (+ opt. KI-Plausibilitätscheck) -> Live-3D-Preview (PreviewReceipt) -> Release emittiert RuleReleasedEvent -> 'Refresh gefiltert' (nur VAL in < 3 s ohne Re-Parsing!)"]
+    GP8["Schritt 8 (M07 + M08 + M09 + M10): Korrigiertes ARC-Modell Index 01 hochladen (opt. vorheriges WIP per Checkbox als WIP_checkpoint sichern) -> Auto-Vorschlag Issue 'Gelöst' -> 3. Instanz schließt Issue -> WIP -> Shared -> Published (Snapshot ARC_P2) -> 2-Schritt-Delta (ARC_S1 vs. ARC_P2 trennt CAD vs. Regel) -> Typst-PDFs (Issue & Mengen), Excel, MVD-IFC & OpenCDE-Sync"]
 
     GP0 --> GP1 --> GP2 --> GP3 --> GP4 --> GP5 --> GP6 --> GP7 --> GP8
 ```
@@ -60,7 +60,7 @@ Gemäß `AGENTS.md` §1 enthalten sämtliche Testdaten **keinerlei echte Persone
 ## 4. Lokales Dev- & Integrations-Setup
 
 ```text
-docker compose up --build                    # Startet Standard-Stack (Proxy, API, PyWorker, OcctWorker, Postgres, Valkey)
+docker compose up --build                    # Startet Standard-Stack im Profil NBS_RESOURCE_PROFILE=local-16g (16-GB-Mac/Win + Swapfile)
 docker compose --profile ci-stubs up         # Startet zusätzlich den eigenen MIT-OpenCDE-Stub & Mock-LLM-Server
 ```
 

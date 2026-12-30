@@ -18,9 +18,9 @@ sequenceDiagram
     participant OCCT as M03/M05/M06 OCCT-Worker
     participant PY as M04/M05/M06 Polars-Engine
 
-    Author->>API: POST /projects/{pid}/uploads (IFC / IFCZIP)
-    API->>API: Upload-Guards & Plancodierung gegen M02 prüfen
-    API->>SP: Stream Raw IFC -> SHA-256 verifizieren -> put_immutable_blob
+    Author->>API: POST /projects/{pid}/uploads (IFC / IFCZIP + opt. save_previous_wip_as_snapshot)
+    API->>API: Plancodierung gegen M02 prüfen (+ opt. vorheriges WIP als Snapshot sichern)
+    API->>SP: via M03.upload_guard: Stream/Entpacken -> file_sha256 verifizieren -> put_immutable_blob
     API->>VK: Enqueue INGEST Job (slot_id, revision_id)
     API-->>Author: 202 Accepted (revision_id, cde_state="WIP", sse_url)
 
@@ -61,10 +61,13 @@ sequenceDiagram
 ### 2.1 Harte Schutz-Limits gegen defekte oder manipulierte Uploads (Stufe S)
 Jeder Upload durchläuft vor und während des Parsings fünf technisch erzwungene Schutzschranken:
 1. **HTTP-Stream-Limit:** `max_upload_size_bytes = 367_001_600` (`350 MiB` im Prototyp S; konfigurierbar je Profil S/L). Streaming-Hashing (`SHA-256`) ohne Voll-Pufferung im API-RAM.
-2. **`.ifczip`-Zip-Bomb-Schutz:** Max. `1` enthaltene `.ifc`-Datei, keine verschachtelten Archive, `uncompressed_bytes / compressed_bytes <= 15.0`, `max_uncompressed_bytes <= 524_288_000` (`500 MiB`). Überschreitung bricht beim Streaming-Entpacken sofort mit `413 IFCZIP_RATIO_EXCEEDED` ab.
+2. **`.ifczip`-Zip-Bomb-Schutz & kanonischer `file_sha256`:** Max. `1` enthaltene `.ifc`-Datei, keine verschachtelten Archive, `uncompressed_bytes / compressed_bytes <= 15.0`, `max_uncompressed_bytes <= 524_288_000` (`500 MiB`). Überschreitung bricht beim Streaming-Entpacken sofort mit `413 IFCZIP_RATIO_EXCEEDED` ab. **`file_sha256` ist stets der SHA-256-Hash des entpackten `.ifc`-Byte-Streams** (sodass `.ifc` und `.ifczip` derselben Datei exakt denselben Determinismus-Anker besitzen; der Archiv-Hash wird zusätzlich in `upload_archive_sha256` protokolliert).
 3. **STEP-Header & Schema-Check:** Akzeptiert im Prototyp exakt `IFC2X3` und `IFC4` (inkl. `IFC4 ADD1/ADD2 TC1`). Unbekannte Schemata (z. B. `IFC4X3` vor Ausbau) liefern klar `422 UNSUPPORTED_IFC_SCHEMA`.
 4. **Entity- & Rekursions-Guard:** Max. `15.000.000` STEP-Instanzen gesamt, max. `250.000` `IfcRoot`-Elemente (Stufe S), max. Verschachtelungstiefe `64` in Aggregations-/Booleschen CSG-Bäumen (verhindert Stack-Overflow in OCCT).
-5. **Worker-Prozess-Sandboxing:** `OcctWorker`-Subprozess mit Container-/RLIMIT-RAM-Obergrenze (`12 GiB` je OCCT-Worker-Prozess auf 24–32-GB-Host), Wall-Clock-Timeout (`25 min` für 300-MB-Ingest; `90 s` Einzel-Bauteil-Tessellierungs-Timeout mit Skip + Health-Befund `GEOMETRY_TESSELLATION_TIMEOUT` statt Gesamtabbruch!).
+5. **Worker-Prozess-Sandboxing, Chunk-Streaming & Swapfile-fähige Ressourcen-Profile:**
+   - **Kein `RLIMIT_AS`:** Auf eine Deckelung des virtuellen Adressraums (`RLIMIT_AS`) wird bewusst verzichtet, weil diese sowohl Memory-Mapped Parquet-Scans in Polars als auch die Auslagerung großer Modelle ins Betriebssystem-Swapfile auf 16-GB-Rechnern blockieren würde.
+   - Stattdessen steuern drei Cgroup-Ressourcen-Profile (`local-16g`, `vps-24g`, `vps-32g`, Details in [Kap. 04 §6](04-querschnitt-security-ki-mcp-betrieb.md#6-dual-mode-betrieb-hardware-profile--skalierungspfad)) Prozess-Parallelität (`concurrency = 1` auf `local-16g` und `vps-24g`), physisches RAM-Target (`8 GiB` / `11 GiB` / `14 GiB`) sowie ein explizites Swap-Budget (`memswap_limit = 20 GiB` auf `local-16g`). Zudem schreibt `M03` glTF-Chunks und Parquet-Batches geschossweise gestreamt auf Disk, statt alle 100.000 Meshes gleichzeitig im RAM zu puffern.
+   - Wall-Clock-Timeout: `25 min` (bzw. `45 min` bei Swap-Nutzung in `local-16g`) für 300-MB-Ingest; **`90 s` Einzel-Bauteil-Tessellierungs-Timeout** mit Skip + Health-Befund `INVALID_SOLID_OR_TESSELLATION_FAIL` statt Gesamtabbruch oder endlosem Swap-Thrashing!
 
 ### 2.2 Erweiterbare Plancodierungs-Analyse (`M07` gegen `M02`)
 1. Der Dateiname wird anhand des aktiven `NamingConvention`-Schemas (`separator` + Segment-Regexes, z. B. 15-teiliges Praxis-Preset `PRAXIS_15`) zerlegt und auf die 7 Norm-Minimalrollen gemappt.
@@ -76,7 +79,8 @@ Jeder Upload durchläuft vor und während des Parsings fünf technisch erzwungen
 ### 2.3 Verbindlicher Model-Health-Check-Katalog (`health_report.json`)
 | Health-Code | Schweregrad | Prüfbedingung | Systemreaktion |
 |---|---|---|---|
-| `DUPLICATE_GLOBAL_ID` | `error_recoverable` | `GlobalId` kommt `> 1×` in derselben IFC-Datei vor | **Kein Abbruch!** Deterministische Disambiguierung via `::ifcdup::<GlobalId>::<sig_hash12>`; als Autoren-Befund ausgewiesen |
+| `DUPLICATE_GLOBAL_ID` | `error_recoverable` | `GlobalId` kommt `> 1×` in derselben IFC-Datei vor (unterschiedliche Bauteil-Signatur) | **Kein Abbruch!** Deterministische Disambiguierung via `::ifcdup::<GlobalId>::<sig_hash12>`; als Autoren-Befund ausgewiesen |
+| `EXACT_GEOMETRY_CLONE` | `error_recoverable` | Doppelte `GlobalId` mit identischer Klasse, Namen und identischer mm-Bounding-Box am selben Ort | Disambiguierung via `#1/#2` über kanonische `properties_l0`-Sortierung; Hinweis auf doppelt exportiertes Bauteil |
 | `EMPTY_OR_MALFORMED_GLOBAL_ID` | `error_recoverable` | Fehlende oder nicht 22-stellige `GlobalId` auf `IfcRoot` | Disambiguierung analog `::ifcdup::__INVALID__::<sig_hash12>`; Befund im Report |
 | `GLOBAL_ID_CHURN_DETECTED` | `warning` | Gegenüber Vorgänger-Revision im selben Slot sind `> 40 %` aller `GlobalId`s neu bei ähnlicher Bauteilanzahl (`± 15 %`) | Aktiviert im 2-Schritt-Delta den Hinweis + optionalen Geometrie-Fingerprint-Fallback |
 | `MISSING_SPATIAL_HIERARCHY` | `error_recoverable` | Physische Bauteile ohne Zuordnung zu `IfcBuildingStorey` / `IfcSite` | Gruppierung im Fallback-Bucket `__UNASSIGNED_STOREY__`; Sharding bleibt stabil |
@@ -97,8 +101,10 @@ Jeder Upload durchläuft vor und während des Parsings fünf technisch erzwungen
 
 ## 4. Verfasser-Mapping & Unabhängiger 4-fach-Zweitvalidator (`M04`)
 
-### 4.1 Schritt 1: Deterministisches Verfasser-Mapping (`L0/L0n -> L1`)
-`M04` lädt das zum erkannten Verfasser (`author_id`) gehörende, in PostgreSQL freigegebene `AuthorMappingVersion`-Profil und den gepinnten `DataDictionary`-Stand. Alle Mapping-Regeln (`rule_stage = 'mapping'`) werden in Polars vektorisiert nach `execution_priority ASC, rule_id ASC` ausgewertet und schreiben in den **separaten internen Namespace** (`bimcore.class.*`, `bimcore.prop.*`), ohne `L0` zu berühren.
+### 4.1 Schritt 1: Deterministisches Verfasser-Mapping & Regelbasierter `MappingSuggester` (`L0/L0n -> L1`)
+- `M04` lädt das über `authors_disciplines.active_mapping_profile_id` verknüpfte, in PostgreSQL freigegebene `AuthorMappingVersion`-Profil und den gepinnten `DataDictionary`-Stand. Alle Mapping-Regeln (`RuleIR` mit `rule_stage = 'mapping'`) werden in Polars vektorisiert nach `execution_priority ASC, rule_code ASC` ausgewertet und schreiben in den **separaten internen Namespace** (`bimcore.class.*`, `bimcore.prop.*`), ohne `L0` zu berühren.
+- **Rein deterministische Mapping-Vorschläge (auch im Modus `1. Ohne KI`):** Für unbekannte Verfasser oder neu auftauchende Pset-/Klassen-Cluster erzeugt der `DeterministicMappingSuggester` in `M04` ohne jeden LLM-Aufruf passende `Draft`-Mapping-Regeln durch exakten/normierten Abgleich gegen bekannte buildingSMART-IFC2x3/IFC4-Standardklassen und Standard-Psets (`IfcWall` + `Pset_WallCommon.*`, `Qto_*BaseQuantities.*`) sowie Synonyme im DB-Wörterbuch. Der optionale KI-Assistent (`M11`) ergänzt lediglich unscharfe Büro-Sonderbezeichnungen.
+- **Freigabe mit 3D-/Klassifizierungs-Preview:** Sobald mindestens eine Modell-Revision für das Profil/den Verfasser existiert, setzt die Freigabe einer neuen Profilversion ein `PreviewReceipt` aus `POST .../mapping-preview` voraus (Vorab-Anlage ohne Modell in Prozess 0 wird beim ersten Upload automatisch verifiziert).
 
 ### 4.2 Schritt 2: Unabhängiger Deterministischer Zweitvalidator (4 Prüfdimensionen)
 Vollständig entkoppelt von den Mapping-Regeln prüft der Zweitvalidator das erzeugte `L1` direkt gegen `L0n`-Geometrie-Invarianten und `dictionary_entries`:
@@ -132,10 +138,11 @@ Vollständig entkoppelt von den Mapping-Regeln prüft der Zweitvalidator das erz
 - **Stufe 4 – Mengenbausteine & Volle DIN 277:2021-08 (`Polars`, `voll`):**
   - Aggregiert neutrale Bauteilmengen sowie Fenster-, Tür- und Ausstattungslisten (`UC-02`).
   - **Volle DIN 277:2021-08 (`UC-05`):**
-    1. Setzt modellseitig `BGF`-Flächenobjekte (`IfcSpatialZone` oder dedizierte `BGF`-`IfcSpace`s) und `NRF`-Räume (`IfcSpace`) jeweils mit gemapptem Pflichtmerkmal `bimcore.prop.Din277EnclosureType` $\in \{\text{'R'}, \text{'S'}\}$ (Regelfall: umschlossen und überdeckt; Sonderfall: überdeckt, nicht allseitig in voller Höhe umschlossen) und Nutzungscode (`NUF 1`..`NUF 7`, `TF`, `VF`) voraus.
-    2. `M06` (AIA-Check) prüft vorab das Vorhandensein dieser Pflichtmerkmale, geschlossene Volumina sowie je Geschoss und Umschließungsart die physikalische Invariante $\text{BGF}_{g,u} \ge \sum \text{NRF}_{g,u}$.
-    3. `M05` berechnet deterministisch je Geschoss $g$, je Umschließungsart $u \in \{\text{'R'}, \text{'S'}\}$ und als Projektsumme (nach kanonischer Sortierung über `stable_element_id`):
+    1. Setzt modellseitig `BGF`-Flächenobjekte (`IfcSpatialZone` oder dedizierte `BGF`-`IfcSpace`s) und `NRF`-Räume (`IfcSpace`) jeweils mit gemapptem Pflichtmerkmal `bimcore.prop.Din277EnclosureType` $\in \{\text{'R'}, \text{'S'}\}$ (**Regelfall `R`:** an allen Begrenzungsflächen vollständig umschlossen; **Sonderfall `S` gemäß DIN 277:2021-08:** konstruktiv mit dem Bauwerk verbunden, aber nicht an allen Begrenzungsflächen vollständig umschlossen — umfasst sowohl überdeckte Loggien als auch **nicht überdeckte** Balkone, Dachterrassen und Außentreppen) und Nutzungscode (`NUF 1`..`NUF 7`, `TF`, `VF`) voraus.
+    2. In der Stufe `MOD` berechnet `M05` deterministisch je Geschoss $g$, je Umschließungsart $u \in \{\text{'R'}, \text{'S'}\}$ und als Projektsumme (nach kanonischer Sortierung über `stable_element_id`):
        $$\text{NRF}_{g,u} = \sum_{k=1}^{7} \text{NUF}_{k,g,u} + \text{TF}_{g,u} + \text{VF}_{g,u}, \qquad \text{KGF}_{g,u} = \text{BGF}_{g,u} - \text{NRF}_{g,u}$$
+       Fehlen für $(g, u)$ modellseitig jegliche `BGF`-Objekte, setzt `M05` `KGF = null`; ist eine `BGF`-Zone vorhanden, aber fehlerhaft kleiner als `NRF` ($0 < \text{BGF}_{g,u} < \text{NRF}_{g,u}$), weist `M05` die negative Differenz $\text{BGF}_{g,u} - \text{NRF}_{g,u}$ zur sofortigen Fehlerdiagnose aus.
+    3. Im unmittelbar anschließenden `VAL`-Lauf prüft `M06` (AIA-Check) das Vorhandensein der Pflichtmerkmale, geschlossene Volumina sowie die physikalische Invariante $\text{BGF}_{g,u} \ge \sum \text{NRF}_{g,u}$ (Befunde `DIN277_MISSING_BGF_ZONE` bzw. `DIN277_BGF_LESS_THAN_NRF`).
 
 ---
 
@@ -151,7 +158,7 @@ Alle 5 Regeln sind als offene `RuleIR`-Definitionen parametrisiert und im **Tran
 2. **Lichte Raumhöhe:** Prüft `clear_height_m >= min_clear_height_m` (Default `2.40 m`, parametrisierbar je Bundesland/Nutzung).
 3. **Brüstungs- / Umwehrungshöhe nach Absturzhöhe:** Bestimmt an freien Deckenkanten / Fensterbrüstungen per vertikalem Downward-Raycast die Absturzhöhe $\Delta z_{\text{drop}}$ auf die nächsttiefer liegende begehbare Decke bzw. das Gelände und prüft die Oberkante von `IfcRailing` / Fensterbrüstung gegen gestaffelte Schwellenwerte (z. B. $\ge 0.80 / 0.90\,\text{m}$ bis $12\,\text{m}$ Absturzhöhe, $\ge 1.10\,\text{m}$ ab $12\,\text{m}$ Absturzhöhe — Schwellen als Regel-IR-Parameter).
 4. **Max. Gebäudehöhe über Gelände (`Z-Raycast`):** Sampelt die höchsten Dach-/Attika-Punkte ($z_{\max}$) auf einem deterministischen `0.50 m`-Raster in $(x, y)$, schießt pro Punkt einen vertikalen Strahl $(0, 0, -1)$ auf `terrain_ifcsite.glb` (trifft der Strahl kein `IfcSite`-Dreieck → Fallback auf Projektparameter `reference_elevation_m`; fehlt auch dieser → Befund `MISSING_TERRAIN_REFERENCE`) und prüft $\max(z_{\text{roof}} - z_{\text{ground}}) \le \text{max\_building\_height\_m}$.
-5. **2D-Grenzabstand / Abstandsfläche (`max(3.0 m, faktor * H)`):** Projiziert Außenwände auf die horizontale XY-Ebene, bestimmt je Wandabschnitt die lokale Wandhöhe $H = z_{\text{wall\_top}} - z_{\text{ground}}$ (via `IfcSite`-Z-Raycast am Wandfußpunkt), klappt die Abstandsfläche der Tiefe $T = \max(d_{\min}, f \cdot H)$ (z. B. $d_{\min} = 3.00\,\text{m}$, $f = 0.4$) orthogonal nach außen und prüft per 2D-Polygon-Schnitt gegen Grundstücksgrenzen aus `IfcSite` bzw. `site_boundary_geojson` (juristische Sonderfälle wie Giebel-Drittelung, Schmalseitenprivileg oder nachträgliche Abgrabungen sind explizit im verknüpften `transparency_catalog_entries`-Datensatz ausgewiesen).
+5. **2D-Grenzabstand / Abstandsfläche (`max(3.0 m, faktor * H)` — in `BASELINE.md` synonym „2D-Grenzabstand/Baufenster“ genannt):** Projiziert Außenwände auf die horizontale XY-Ebene, bestimmt je Wandabschnitt die lokale Wandhöhe $H = z_{\text{wall\_top}} - z_{\text{ground}}$ (via `IfcSite`-Z-Raycast am Wandfußpunkt), klappt die Abstandsfläche der Tiefe $T = \max(d_{\min}, f \cdot H)$ (z. B. $d_{\min} = 3.00\,\text{m}$, $f = 0.4$) orthogonal nach außen und prüft per 2D-Polygon-Schnitt gegen Grundstücksgrenzen aus `IfcSite` bzw. `site_boundary_geojson` (keine separate BauNVO-Baugrenzen-Prüfung; juristische Sonderfälle wie Giebel-Drittelung, Schmalseitenprivileg oder nachträgliche Abgrabungen sind explizit im verknüpften `transparency_catalog_entries`-Datensatz ausgewiesen).
 
 ### 6.3 2-Modell-Hard-Clash (`UC-01`, `Beispiel-Szenario`)
 1. **Koordinations-Bezug:** Ein `WIP`-Modell (z. B. Architektur-Wände/Decken) wird gegen die aktuell freigegebenen **`Shared`-Revisionen** ausgewählter Nachbargewerke (z. B. TGA-Kanäle/Rohre) im gemeinsamen Projektkoordinatensystem (`L0n`) geprüft.

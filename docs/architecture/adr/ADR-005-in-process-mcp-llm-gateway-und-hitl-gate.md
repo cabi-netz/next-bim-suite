@@ -12,14 +12,14 @@ KI senkt die Einstiegshürde beim Übersetzen von Bauherren-Dokumenten (AIA) in 
 ## 2. Entscheidung
 1. **Strikte Entkopplung (`M11` als optionales Blatt-Modul):** Kein einziges Kernmodul (`M01`–`M10`) importiert `M11`. Die KI rechnet niemals selbst Mengen oder Prüfbefunde aus, sondern erzeugt ausschließlich strukturierte Entwürfe (`Drafts`).
 2. **In-Process-MCP-Tool-Registry statt externem MCP-Netzwerkserver:** Die Read- und Draft-Tools (`contracts/mcp-tools.schema.json`) sind als reine Python-In-Process-Registry in `M11` gekapselt (0 Netzwerk-Hop, kein exponierter TCP-Port, volle Durchsetzung des `TenantContext` und der Projekt-Policy; externe MCP-Clients bleiben im Prototyp komplett deaktiviert).
-3. **Anbieterneutrales LLM-Gateway für alle 3 Projekt-KI-Modi:**
+3. **Anbieterneutrales LLM-Gateway für alle 3 Projekt-KI-Modi (2-stufige Governance):** Der `system_admin` legt mandantenweit fest, welche KI-Modi rechtlich zulässig sind (`tenants.allowed_ai_policy_modes`); der `project_coordinator` wählt innerhalb dieses Rahmens den Modus je Projekt (Default: `no_ai`, `ASM-11`):
    - **Modus 1 (`no_ai`):** Technischer Kill-Switch (`NullLlmTransport`, 0 ausgehende Calls, externe MCP-Freigabe dauerhaft gesperrt); alle deterministischen Editoren, der statische `RuleIR`-Validator und der Mapping-Zweitvalidator arbeiten uneingeschränkt mit dem vorinstallierten DB-Wörterbuch.
    - **Modus 2 (`eu_cloud_avv`):** Einheitlicher Adapter (`LlmProviderPort` mit nativen Structured-JSON-Outputs) für EU-gehostete Modelle mit AVV — namentlich **Google Gemini (Vertex AI EU)**, **Anthropic Claude (EU/Vertex EU)**, **OpenAI / Azure OpenAI EU** und **Mistral EU**.
    - **Modus 3 (`local_llm`):** Derselbe `LlmProviderPort` gegen selbst gehostete Open-Weights-Modelle via **vLLM / Ollama** (OpenAI-kompatible JSON-Schema-Grammar auf dediziertem GPU-Host).
 4. **Dreifache Sicherheits-Schranke (PII-Guard + Injection-Sanitizer + HITL-Draft-Gate):**
    - `PiiRedactor` entfernt vor jedem Aufruf IFC-Header-Personen/Organisationen, E-Mails, Telefonnummern und Freitext-Namen und erlaubt nur minimierte Schema-/Attribut-Auszüge (niemals Voll-IFCs oder Rohgeometrie).
    - Alle Modell-/Dokument-Strings werden als `<untrusted_bim_data>` gekapselt; freie autonome Tool-Schleifen sind deaktiviert; Antworten müssen gegen strikte Pydantic-v2-/JSON-Schemas validieren.
-   - Schreib-Tools legen technisch ausschließlich Datensätze mit `status = 'draft'`, `confidence_pct` (`0..100`) und Begründung an. Vor Aktivierung sind menschliche Freigabe und bei Regeln zwingend der **Live-3D-Preview** (`PreviewReceipt`) erforderlich; jeder Vorgang wird im `AuditLog` protokolliert.
+   - Die 4 Schreib-/Beratungs-Tools (`propose_rule_draft`, `propose_author_mapping_draft`, `propose_issue_triage_draft` sowie `propose_rule_plausibility_review` für den beratenden KI-Regel-Plausibilitätscheck ohne Schreibrecht auf `rule_ir`) legen technisch ausschließlich Datensätze mit `status = 'draft'`, `confidence_pct` (`0..100`) und Begründung an. Vor Aktivierung sind menschliche Freigabe und bei Regeln (sowie bei Mapping-Profilen, sobald ein Modell vorliegt) zwingend der **Live-3D-Preview** (`PreviewReceipt`) erforderlich; jeder Vorgang wird im `AuditLog` protokolliert.
 
 ## 3. Verworfene Alternativen
 | Alternative | Grund der Ablehnung |

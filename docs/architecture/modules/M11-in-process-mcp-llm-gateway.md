@@ -10,7 +10,7 @@
       1. `no_ai` (technisch hart gesperrt, `0` LLM-Calls),
       2. `eu_cloud_avv` (Adapter für **Google Gemini / Vertex AI EU**, Anthropic Claude EU, OpenAI / Azure OpenAI EU, Mistral EU),
       3. `local_llm` (Adapter für selbst gehostetes **vLLM / Ollama**).
-    - **3 Beratungs-Workflows (stets HITL + `confidence_pct`):** (1) AIA-/Text-to-Rule-Draft, (2) Bürostandard-Mapping-Vorschlag, (3) Befund-Erst-Triage (*Mangel / wohl keiner / Frage*).
+    - **4 Beratungs-Workflows (stets HITL + `confidence_pct`):** (1) AIA-/Text-to-Rule-Draft, (2) Bürostandard-Mapping-Vorschlag (ergänzend zum deterministischen `M04`-Suggester für exotische Büronamen), (3) Befund-Erst-Triage (*Mangel / wohl keiner / Frage*), (4) **optionaler beratender KI-Regel-Plausibilitätscheck (`rule_plausibility_review`, reiner Hinweis-Draft ohne Schreibrecht auf `rule_ir`)**.
     - **Security-Guardrails:** `PiiRedactor`, `<untrusted_bim_data>`-Prompt-Injection-Kapselung, strikte Pydantic-Structured-Outputs, technisches `Draft-Only`-Gate & lückenloses KI-Audit-Log.
   - `Später`: Externe MCP-Clients (im Prototyp technisch `AUS`; im Modus `no_ai` auch dauerhaft unzulässig).
 - **Erlaubte DAG-Abhängigkeiten (`j < 11`):** `M00`, `M01` (KI-Policy & AuditLog), `M02` (Wörterbuch/LOIN lesen + `RuleIR`-Draft schreiben), `M03`/`M04` (minimierte Schema-Cluster lesen + Mapping-Draft schreiben), `M06`/`M07`/`M08` (minimierte Befund-Cluster lesen + Issue-Triage-Draft schreiben). **Kein einziges anderes Backend-Modul hängt von `M11` ab!**
@@ -20,7 +20,7 @@
 ## 2. Öffentliche Verträge & Schnittstellen (Contracts-First)
 
 ### 2.1 HTTP-Endpunkte (`contracts/openapi.yaml`) & Tool-Schema
-- `POST /api/v1/projects/{project_id}/ai/drafts` (`task_kind = text_to_rule_draft | author_mapping_draft | issue_triage_draft`)
+- `POST /api/v1/projects/{project_id}/ai/drafts` (`task_kind = text_to_rule_draft | author_mapping_draft | issue_triage_draft | rule_plausibility_review`)
 - Alle internen Tool-Ein- und Ausgaben validieren zur Laufzeit gegen [mcp-tools.schema.json](../contracts/mcp-tools.schema.json) und [rule-ir.schema.json](../contracts/rule-ir.schema.json).
 
 ### 2.2 Anbieterneutrales `LlmProviderPort`-Interface
@@ -47,13 +47,13 @@ src/backend/modules/m11_mcp_llm/
 ├── policy_router.py            # Prüft project.ai_policy_mode -> NullLlmTransport bei 'no_ai' (403!)
 ├── pii_redactor.py             # Entfernt IFC-Person/Org-Header, E-Mails, Telefonnummern & Namensmuster
 ├── injection_guard.py          # Kapselt Modell-/Dokumenttexte in <untrusted_bim_data> & limitiert Token-Budget
-├── mcp_inprocess_registry.py   # Die 5 Read-Tools (minimiert) & 3 Draft-Only-Write-Tools (ohne Release-Recht!)
+├── mcp_inprocess_registry.py   # Die 6 Read-Tools (minimiert) & 4 Draft-Only-Write-Tools (inkl. Plausibilitätscheck, ohne Release-Recht!)
 ├── gateway/
 │   ├── base.py                 # LlmProviderPort & 1-Retry Static-Schema-Repair-Handler
 │   ├── gemini_vertex_eu.py     # Google Gemini / Vertex AI EU Adapter
 │   ├── openai_compatible.py    # Azure OpenAI EU, Mistral EU & lokales vLLM / Ollama
 │   └── anthropic_eu.py         # Claude EU Adapter
-└── workflows.py                # Orchestriert Text-to-Rule, Mapping-Draft & Issue-Triage-Draft + AuditLog
+└── workflows.py                # Orchestriert Text-to-Rule, Mapping-Draft, Issue-Triage-Draft & Rule-Plausibility-Review + AuditLog
 ```
 
 ---

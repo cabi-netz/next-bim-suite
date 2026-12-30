@@ -56,9 +56,9 @@ src/backend/modules/m08_issues/
 stateDiagram-v2
     [*] --> active : Sammel-Issue (N->1) erstellt
     active --> active : Korrektur-Upload hat 0 verbleibende finding_ids -> setzt auto_resolve_suggested=true
-    active --> resolved : Autor bestätigt 'Gelöst' (Multi-User)
-    active --> closed : Single-User-Modus ('Gelöst == Geschlossen' direkt!)
-    resolved --> re_review : Automatischer Übergang + In-App-Notification an 3. Instanz (issue_reviewer)
+    active --> resolved : Autor bestätigt 'Gelöst'
+    resolved --> closed : Single-User-Modus ('Gelöst == Geschlossen' automatisch in derselben Transaktion!)
+    resolved --> re_review : Multi-User-Modus (automatischer Übergang + In-App-Notification an 3. Instanz)
     re_review --> closed : 3. Instanz bestätigt Behebung (Vier-Augen-Prinzip)
     re_review --> active : 3. Instanz weist zurück (Mangel besteht fort)
 ```

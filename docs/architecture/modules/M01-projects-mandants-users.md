@@ -4,7 +4,7 @@
 - **Modul-ID & Paketpfad:** `M01` · `src/backend/modules/m01_projects_auth/`
 - **Empfohlener Feature-Branch (Stufe 3):** `feat/m01-projects-auth` (Meilenstein `MS-1`)
 - **Prototyp-Einstufung:**
-  - `Prototyp-Kern (voll)`: Mandantenverwaltung, Dual-Mode-AuthN (Argon2id + Cookie/JWT), 4 RBAC-Rollen, Projektkontext (Bundesland + Regelpaket-Vorschlag, LBO-Pflichtparameter, orthogonales 2×2-Steuerungsprofil, KI-Policy-Modus 1–3), zentrales `AuditLog`, DSGVO-Lösch-Workflow.
+  - `Prototyp-Kern (voll)`: Mandantenverwaltung (inkl. rechtlich freigegebener KI-Modi `allowed_ai_policy_modes` & `Settings`), Dual-Mode-AuthN (Argon2id + Cookie/JWT), 4 RBAC-Rollen, Projektkontext (Bundesland + Regelpaket-Vorschlag, LBO-Pflichtparameter, orthogonales 2×2-Steuerungsprofil, Projekt-KI-Modus 1–3 innerhalb der Mandanten-Freigabe, `Use cases`-Katalog), zentrales `AuditLog`, DSGVO-Lösch-Workflow (ohne automatische Löschfrist für `Archived`-Stände aktiver Projekte).
   - `Klick-Dummy / Stub-Mock`: Persistenter `In-App-Notification-Feed` (`GET /api/v1/notifications`, `is_stub_mock: true`, ersetzt im Prototyp externen SMTP-Versand).
   - `Später`: `Subscriptions`-/Billing-UI (DB-Tabelle vorbereitet), externe OIDC-/SAML-IdP-Adapter hinter `AuthProviderPort`.
 - **Erlaubte DAG-Abhängigkeiten (`j < 1`):** Ausschließlich `M00` (`Shared Kernel`: `TenantContext`, `StoragePort`, `DbSessionPort`, `ProblemDetails`). **Null** Abhängigkeiten auf `M02`–`M12`.
@@ -26,9 +26,10 @@ class ProjectAuthFacade(Protocol):
 - **`ProjectPolicySnapshot` (Immutable Value Object für `M02`–`M11`):** Enthält `project_id`, `collaboration_mode` (`single_user | multi_user`), `governance_mode` (`quickstart | governance`), `ai_policy_mode` (`no_ai | eu_cloud_avv | local_llm`), `llm_provider_profile`, `federal_state`, `building_class`, `max_building_height_m`, `reference_elevation_m`, `site_boundary_geojson`, `project_crs_transform`.
 
 ### 2.2 HTTP-Endpunkte (`contracts/openapi.yaml`)
-- `GET /api/v1/health/ready`
+- `GET /api/v1/health/live`, `GET /api/v1/health/ready` (`engine_container_digest`)
 - `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
-- `GET /api/v1/projects`, `POST /api/v1/projects` (`Idempotency-Key`), `GET /api/v1/projects/{project_id}`, `PATCH /api/v1/projects/{project_id}`, `DELETE /api/v1/projects/{project_id}`
+- `GET /api/v1/tenant/settings`, `PATCH /api/v1/tenant/settings` (`allowed_ai_policy_modes`, nur `system_admin`), `GET /api/v1/use-cases`
+- `GET /api/v1/projects`, `POST /api/v1/projects` (`Idempotency-Key`), `GET /api/v1/projects/{project_id}`, `PATCH /api/v1/projects/{project_id}` (`ProjectPatchRequest`), `DELETE /api/v1/projects/{project_id}`
 - `GET /api/v1/notifications` (`x-prototype-status: stub-mock`)
 
 ### 2.3 Determinismus- & Idempotenz-Regeln
@@ -53,7 +54,7 @@ src/backend/modules/m01_projects_auth/
 ---
 
 ## 4. Datenhoheit & Persistenz-Zugriff
-- **Exklusiver Schreibbesitz (PostgreSQL):** `tenants`, `users`, `tenant_memberships`, `refresh_tokens`, `subscriptions`, `projects`, `in_app_notifications`, `audit_logs`.
+- **Exklusiver Schreibbesitz (PostgreSQL):** `tenants`, `tenant_project_settings`, `use_case_catalog`, `project_active_use_cases`, `users`, `tenant_memberships`, `refresh_tokens`, `subscriptions`, `projects`, `in_app_notifications`, `audit_logs`.
 - **`StoragePort`-Zugriff:** Ausschließlich `delete_project_prefix(ctx, project_id)` im asynchronen DSGVO-Purge-Job nach Ablauf der Soft-Delete-Quarantäne (`ASM-09`).
 
 ---

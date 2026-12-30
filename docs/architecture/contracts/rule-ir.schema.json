@@ -13,9 +13,7 @@
     "source_kind",
     "editor_mode",
     "execution_priority",
-    "determinism",
-    "selector",
-    "operation"
+    "determinism"
   ],
   "properties": {
     "ir_schema_version": {
@@ -102,8 +100,23 @@
     {
       "if": {
         "properties": {
-          "editor_mode": { "const": "node_based" }
+          "editor_mode": { "const": "simple" }
+        },
+        "required": ["editor_mode"]
+      },
+      "then": {
+        "required": ["selector", "operation"],
+        "not": {
+          "required": ["node_graph"]
         }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "editor_mode": { "const": "node_based" }
+        },
+        "required": ["editor_mode"]
       },
       "then": {
         "required": ["node_graph"]
@@ -395,7 +408,15 @@
                   "metric_key": { "type": "string" },
                   "agg_op": {
                     "type": "string",
-                    "enum": ["sum", "count", "min", "max", "weighted_avg", "din277_kgf_diff"]
+                    "enum": [
+                      "sum",
+                      "count",
+                      "min",
+                      "max",
+                      "weighted_sum",
+                      "weighted_avg",
+                      "din277_kgf_diff"
+                    ]
                   },
                   "source_expr": { "$ref": "#/$defs/ExpressionAst" },
                   "weight_field_ref": { "type": ["string", "null"] },
@@ -448,7 +469,8 @@
                     "guard_railing_by_drop_height",
                     "max_building_height_z_raycast",
                     "setback_distance_2d_polygon"
-                  ]
+                  ],
+                  "description": "setback_distance_2d_polygon setzt UC-06 Regel 5 um (LBO-Abstandsflaeche max(3.0 m, faktor * H) zur Grundstuecksgrenze; in BASELINE synonym als '2D-Grenzabstand/Baufenster' bezeichnet)."
                 },
                 "min_ratio": { "type": "number", "default": 0.125 },
                 "min_clear_height_m": { "type": "number", "default": 2.40 },
@@ -510,7 +532,7 @@
     },
     "NodeGraphSpec": {
       "type": "object",
-      "description": "Deterministische DAG-Darstellung der 12 Core-Nodes fuer React Flow (Pflicht wenn editor_mode == 'node_based').",
+      "description": "Deterministische DAG-Darstellung der 12 Core-Nodes fuer React Flow (Pflicht und alleinige fuehrende Ausfuehrungsform wenn editor_mode == 'node_based'; erlaubt echte DAG-Verzweigungen jenseits flacher Formular-Selektoren).",
       "additionalProperties": false,
       "required": ["nodes", "edges"],
       "properties": {

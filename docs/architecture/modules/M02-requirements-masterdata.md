@@ -7,7 +7,7 @@
   - `Prototyp-Kern (voll)`:
     1. **4 verzahnte AIA/LOIN-Kernbestandteile:** Verfasser/Disziplinen, Liefertypen/Modellarten, projektspezifisch erweiterbare Plancodierung (7 Norm-Minimalrollen + **15-teilige Praxis-Vorlage `PRAXIS_15`**), mehrdimensionale LOIN-Erwartungsmatrix (inkl. Fremdelement-Warnung & automatischer Ableitung von Standard-AIA/IDS-Regeln in die `RuleIR`).
     2. **Zentraler DB-Wörterbuchkatalog:** In PostgreSQL gespeichert, mit vorinstalliertem Offline-Basisbestand (`bSDD/UCM Core Base v1`, `ASM-10`) + Online-Sync-Client für buildingSMART bSDD/UCM.
-    3. **Gemeinsame Regel-Übersichtsliste & `RuleIR`-Lifecycle:** `simple` + `node_based` in einer Liste, **nicht umkehrbarer Wechsel `simple -> node_based`**, statischer `RuleIR`-Validator, kryptografische `PreviewReceipt`-Prüfung vor `Release`, System-Regelpakete (DIN 277, 5 LBO-Regeln), Transparenz-Katalog, IDS-/JSON-/Excel-Import & IDS/JSON-Export.
+    3. **Gemeinsame Regel-Übersichtsliste & `RuleIR`-Lifecycle:** `simple` (`selector + operation` führend) + `node_based` (`node_graph` allein führend) in einer Liste (inkl. schreibgeschützter Einblendung aktiver Verfasser-Mapping-Regeln aus `M04`), **nicht umkehrbarer Wechsel `simple -> node_based`**, statischer `RuleIR`-Validator, kryptografische `PreviewReceipt`-Prüfung vor `Release`, Übernahme von System-Regelpaketen als sofort aktive Projektkopie (`adopt-system`, wechselt erst bei Bearbeitung in `draft`), Transparenz-Katalog, IDS-/JSON-/Excel-Import & IDS/JSON/Excel-Export.
   - `Klick-Dummy / Stub-Mock`: Migrations-Wizard / `.cset`-Vorschau-Tab (`GET /migrations/cset-preview`, `is_stub_mock: true`).
 - **Erlaubte DAG-Abhängigkeiten (`j < 2`):** `M00` (`Shared Kernel`), `M01` (`ProjectAuthFacade`, Audit, RBAC).
 - **Explizite Nicht-Ziele:** Führt niemals selbst Geometrie- oder Parquet-Modellläufe aus (prüft bei `Release` ausschließlich das von `M05`/`M06` über `M00` signierte `PreviewReceipt`).
@@ -26,11 +26,12 @@ class RequirementsMasterDataFacade(Protocol):
     async def release_rule(self, ctx: TenantContext, project_id: UUID, rule_id: UUID, receipt: PreviewReceipt) -> RuleRecordDTO: ...
 ```
 
-### 2.2 HTTP-Endpunkte (`contracts/openapi.yaml`) & Schema-Vertrag
+### 2.2 HTTP-Endpunkte (`contracts/openapi.yaml`), Publizierte Events & Schema-Vertrag
 - `/api/v1/projects/{project_id}/requirements/authors`, `/delivery-types`, `/naming-convention`, `/loin-matrix`
-- `/api/v1/data-dictionaries`, `/api/v1/data-dictionaries/bsdd-sync`
-- `/api/v1/projects/{project_id}/rules`, `/rules/{rule_id}/convert-to-node-based`, `/rules/{rule_id}/release`, `/rules/import-ids`, `/migrations/cset-preview` (`stub-mock`)
-- Validiert jede Regel strikt gegen [rule-ir.schema.json](../contracts/rule-ir.schema.json).
+- `/api/v1/data-dictionaries`, `/api/v1/data-dictionaries/bsdd-sync`, `/api/v1/transparency-catalog`
+- `/api/v1/projects/{project_id}/rules`, `/rulesets/adopt-system`, `/rules/{rule_id}/convert-to-node-based`, `/rules/{rule_id}/release`, `/rules/import` (`format = ids_xml | rule_ir_json | excel_xlsx`), `/migrations/cset-preview` (`stub-mock`)
+- **Publizierte Domänen-Events (`M00 EventBusPort`, abonniert von `M07` ohne Rückwärts-Import):** `RuleReleasedEvent(tenant_id, project_id, rule_id, rule_stage, trigger_filtered_refresh)` und `LoinMatrixUpdatedEvent(tenant_id, project_id, matrix_version)`.
+- Validiert jede Regel strikt gegen [rule-ir.schema.json](../contracts/rule-ir.schema.json) (`rules.rule_stage` in PostgreSQL speichert Projektsätze `enrichment_s1..s4 | validation | mvd_filter`; `mapping`-Regeln liegen exklusiv in `M04`).
 
 ### 2.3 Determinismus- & Idempotenz-Regeln
 - `rule_ir_sha256` wird über RFC-8785-artiges kanonisches JSON (`sort_keys=True`, keine Leerzeichen, normierte Floats) berechnet.
