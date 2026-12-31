@@ -60,7 +60,7 @@ Gemäß `AGENTS.md` §1 enthalten sämtliche Testdaten **keinerlei echte Persone
 ## 4. Lokales Dev- & Integrations-Setup
 
 ```text
-docker compose up --build                    # Startet Standard-Stack im Profil NBS_RESOURCE_PROFILE=local-16g (16-GB-Mac/Win + Swapfile)
+docker compose up --build                    # Startet Standard-Stack im Profil NBS_RESOURCE_PROFILE=local-16g (16-GB-RAM-Mac/Win zzgl. Swapfile)
 docker compose --profile ci-stubs up         # Startet zusätzlich den eigenen MIT-OpenCDE-Stub & Mock-LLM-Server
 ```
 

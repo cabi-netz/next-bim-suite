@@ -4,6 +4,20 @@
 
 ---
 
+## 31.12.2026: Dokumentations-Konsistenz hergestellt (`Baufenster` entfernt, `local-16g` zzgl. Swapfile präzisiert)
+
+- **Stand (`fix/docs-konsistenz-baufenster-local16g`):** PR #6 (`feat/architektur-prototyp`) ist in `main` (`ad2e192`) gemergt. Auf diesem Korrektur-Branch wurden die verbliebenen Begriffs- und Formulierungskonsistenzen zwischen [BASELINE.md](BASELINE.md), [CONTEXT.md](CONTEXT.md) und `docs/architecture/` bereinigt *(Live-Release: noch keines, Vor-Prototyp `v0.0.0`)*.
+- **Gemacht:**
+  - **Korrektur `UC-06` Regel 5 (`Baufenster` entfernt):** „Baufenster“ aus [BASELINE.md](BASELINE.md) entfernt (klar `2D-Grenzabstand` `max(3,0 m, faktor * H)`) und die darauf bezogenen Synonym-Verweise in [03-laufzeit-pipelines-und-geometrie.md](architecture/03-laufzeit-pipelines-und-geometrie.md), [M06-rule-based-validation.md](architecture/modules/M06-rule-based-validation.md) und [rule-ir.schema.json](architecture/contracts/rule-ir.schema.json) bereinigt.
+  - **Klarstellung `local-16g` (`16 GB RAM zzgl. SSD-Swapfile`, nicht inkl.):** Durchgängig in [BASELINE.md](BASELINE.md), [CONTEXT.md](CONTEXT.md), [architecture/README.md](architecture/README.md), Kapiteln `01`/`03`/`04`/`05`/`06`, `ADR-001` und `ADR-007` klargestellt, dass `local-16g` **16 GB physisches RAM zuzüglich SSD-Swapfile** voraussetzt (und Docker `mem_limit: 8g` + `memswap_limit: 20g` für `worker-occt` genau `8 GiB` RAM **zzgl.** bis zu `12 GiB` Swapfile entspricht). Gleichzeitig den `RLIMIT_AS`-Verzicht (`VSZ` vs. Cgroup-`RSS`/Swap) präzisiert und in [architecture/README.md](architecture/README.md) die Spanne `ASM-01..ASM-16` nachgezogen.
+- **Geprüft:**
+  - Automatischer Konsistenz-Check (`Baufenster` außerhalb `docs/__archived__/` = 0 Treffer, `inkl.*Swap` = 0 Treffer), JSON-Syntaxprüfung (`rule-ir.schema.json`, `mcp-tools.schema.json`), `BASELINE.md`-Größenprüfung sowie `git diff main --stat` & Secret-Check (`pr-check.yml`-Muster) fehlerfrei bestanden.
+  - **Noch nicht geprüft:** Weiterhin noch kein ausführbarer Anwendungscode oder Laufzeit-Benchmark unter `src/` und `tests/` (folgt in Stufe 3 ab `MS-0`).
+- **Entschieden:** `UC-06` Regel 5 deckt im Prototyp ausschließlich den LBO-2D-Grenzabstand / die Abstandsfläche ab (kein BauNVO-Baufenster); `local-16g` ist verbindlich als `16 GB physisches RAM zzgl. SSD-Swapfile` definiert.
+- **Als Nächstes:** Diesen PR (`fix/docs-konsistenz-baufenster-local16g -> main`) im Browser reviewen & mergen (sowie nach ggf. erfolgter Remote-Löschung den gemergten lokalen Branch `feat/architektur-prototyp` aufräumen); danach Stufe 3 mit Meilenstein `MS-0` (`feat/ms0-foundation`) starten.
+
+---
+
 ## 30.12.2026: Stufe 2 abgeschlossen & Architektur-Review eingearbeitet – Vollständige Prototyp-Architektur unter `docs/architecture/`
 
 - **Stand (`feat/architektur-prototyp`):** Vollständige, umsetzungsreife Software-Architektur (29 Architektur-Artefakte unter [docs/architecture/README.md](architecture/README.md)) auf Basis von [BASELINE.md](BASELINE.md) und [CONTEXT.md](CONTEXT.md) ausgearbeitet und anhand eines externen Konsistenz-Reviews (lokal archiviert unter `docs/__archived__/architektur-review_261230_1126.md`) sowie `/grill-me`-Fachabstimmung vollständig geschärft *(Live-Release: noch keines, Vor-Prototyp `v0.0.0` — Architektur-Basis für Prototyp `v0.1.0`)*.

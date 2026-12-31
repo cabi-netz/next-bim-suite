@@ -98,20 +98,20 @@ flowchart LR
 ### Ein `docker-compose.yml` mit 3 Ressourcen-Profilen (`local-16g`, `vps-24g`, `vps-32g`)
 Derselbe 6-Container-Stack wird über `NBS_RESOURCE_PROFILE` (Default lokal: `local-16g`) auf das jeweilige Zielsystem abgestimmt:
 
-| Service | Image / Basis | Aufgabe | **`local-16g`** *(16-GB-Mac/Win ohne offenes CAD + Swapfile)* | **`vps-24g`** *(EU-VPS 8 vCPU / 24 GB)* | **`vps-32g`** *(EU-VPS 8 vCPU / 32 GB)* |
+| Service | Image / Basis | Aufgabe | **`local-16g`** *(16-GB-RAM-Mac/Win zzgl. Swapfile, ohne offenes CAD)* | **`vps-24g`** *(EU-VPS 8 vCPU / 24 GB)* | **`vps-32g`** *(EU-VPS 8 vCPU / 32 GB)* |
 |---|---|---|---|---|---|
 | `proxy` | `caddy:2-alpine` | Auto-HTTPS / `localhost`, Static SPA, Upload-Guard | 0.25 vCPU / `128 MB` | 0.5 vCPU / `256 MB` | 0.5 vCPU / `256 MB` |
 | `api` | `python:3.12-slim` (`uv`) | FastAPI Monolith (`M01`–`M11`), SSE, schnelle Polars-Reads | 1.0 vCPU / `1.5 GB` | 1.5 vCPU / `3.0 GB` | 2.0 vCPU / `4.0 GB` |
 | `worker-tabular` | dasselbe Backend-Image | Polars-DAG (`M04`/`M05`/`M09`), Typst-PDF, Excel, OpenCDE | 1.0 vCPU / `2.0 GB` (`concurrency=1`) | 1.5 vCPU / `4.0 GB` (`concurrency=2`) | 1.5 vCPU / `6.0 GB` (`concurrency=2`) |
-| `worker-occt` | Backend-Image + `ifcopenshell / ifctester / bcf` | Prozessisolierte C++/OCCT-Jobs (`max_tasks_per_child=25`, `90 s` Bauteil-Watchdog, **kein `RLIMIT_AS`**) | 2.0 vCPU / **`8.0 GB` RAM + Swap bis `20 GB`** (`concurrency=1`, Chunk-Streaming) | 3.0 vCPU / **`11.0 GB` RAM** (`concurrency=1`, + Swap-Reserve) | 2.5 vCPU / **`14.0 GB` RAM** (`concurrency=1..2`, z. B. `2×7 GB` Shards) |
+| `worker-occt` | Backend-Image + `ifcopenshell / ifctester / bcf` | Prozessisolierte C++/OCCT-Jobs (`max_tasks_per_child=25`, `90 s` Bauteil-Watchdog, **kein `RLIMIT_AS`**) | 2.0 vCPU / **`8.0 GB` RAM zzgl. bis `12.0 GB` Swap** (`memswap_limit: 20g`, `concurrency=1`, Chunk-Streaming) | 3.0 vCPU / **`11.0 GB` RAM** (`concurrency=1`, zzgl. Swap-Reserve) | 2.5 vCPU / **`14.0 GB` RAM** (`concurrency=1..2`, z. B. `2×7 GB` Shards) |
 | `postgres` | `postgres:16-alpine` | DIM/AUX-DB mit RLS + Wörterbuch-/Regel-Seed | 0.5 vCPU / `512 MB` | 1.0 vCPU / `2.5 GB` | 1.0 vCPU / `3.5 GB` |
 | `valkey` | `valkey/valkey:8-alpine` | Prioritäts-Queues (*kleinste Gruppe zuerst*), SSE-PubSub | 0.25 vCPU / `256 MB` | 0.5 vCPU / `1.0 GB` | 0.5 vCPU / `1.0 GB` |
-| **Summe Container-Caps** | — | *(Idle-Verbrauch `local-16g` gesamt `< 900 MB`; Rest frei für OS & Browser-3D)* | **5.0 vCPU / `12.4 GB` Peak-RAM (+ SSD-Swap)** | **8.0 vCPU / `21.8 GB` RAM** *(~2.2 GB OS-Headroom)* | **8.0 vCPU / `28.8 GB` RAM** *(~3.2 GB OS-Headroom)* |
+| **Summe Container-Caps** | — | *(Idle-Verbrauch `local-16g` gesamt `< 900 MB`; Rest frei für OS & Browser-3D)* | **5.0 vCPU / `12.4 GB` Peak-RAM (zzgl. SSD-Swapfile)** | **8.0 vCPU / `21.8 GB` RAM** *(~2.2 GB OS-Headroom)* | **8.0 vCPU / `28.8 GB` RAM** *(~3.2 GB OS-Headroom)* |
 
-- **Architektonische Funktionsweise auf 16-GB-Mac/Windows-PCs (`local-16g`, Randbedingung: kein CAD parallel geöffnet, `ASM-16`):**
-  1. Da Betriebssystem und Browser (`Three.js` mit gechunkten `.glb`-Meshes) ohne offenes CAD ~4–5 GB benötigen, stehen der lokalen Container-VM (OrbStack / Docker Desktop / WSL2; empfohlene VM-Zuweisung `10–12 GB RAM` + `>= 12 GB Swapfile`) genügend Reserven bereit.
+- **Architektonische Funktionsweise auf 16-GB-RAM-Mac/Windows-PCs (`local-16g` = 16 GB physisches RAM zzgl. SSD-Swapfile, Randbedingung: kein CAD parallel geöffnet, `ASM-16`):**
+  1. Das Profil `local-16g` setzt **16 GB physisches RAM zuzüglich eines SSD-Swapfiles** voraus (nicht 16 GB inklusive Swap). Da Betriebssystem und Browser (`Three.js` mit gechunkten `.glb`-Meshes) ohne offenes CAD ~4–5 GB physisches RAM benötigen, stehen der lokalen Container-VM (OrbStack / Docker Desktop / WSL2; empfohlene VM-Zuweisung `10–12 GB RAM` zzgl. `>= 12 GB Swapfile`) genügend Reserven bereit.
   2. `worker-occt` arbeitet streng sequentiell (`concurrency = 1`) und streamt glTF-Chunks sowie Parquet-Schichten geschossweise auf SSD, sodass kleine und mittlere Modelle komplett im physischen RAM durchlaufen.
-  3. Übersteigt ein großes IFC-Modell (~200–300 MB) das physische RAM-Fenster, erlaubt `memswap_limit: 20g` (und der bewusste Verzicht auf `RLIMIT_AS`) das kontrollierte Auslagern auf das SSD-Swapfile, während der `90 s`-Einzelbauteil-Timeout defekte Endlos-CSG-Körper abbricht, bevor das System ins Swap-Thrashing gerät.
+  3. Übersteigt ein großes IFC-Modell (~200–300 MB) das physische RAM-Limit (`mem_limit: 8g`), erlaubt `memswap_limit: 20g` (Docker-Gesamtlimit = `8 GiB` RAM zzgl. bis zu `12 GiB` Swapfile) zusammen mit dem bewussten Verzicht auf `RLIMIT_AS` das kontrollierte Auslagern auf das SSD-Swapfile, während der `90 s`-Einzelbauteil-Timeout defekte Endlos-CSG-Körper abbricht, bevor das System ins Swap-Thrashing gerät.
 
 - **Ausbaupfad Stufe L & Self-Hosting-Bundle:** Durch Umstellen von `NBS_STORAGE_BACKEND=s3` (Managed EU-S3), `DATABASE_URL` (Managed PostgreSQL) und horizontale Skalierung von `worker-occt` wächst derselbe Code ohne Architektur-Umbau auf Cloud-SaaS-Größe — und bleibt als **offline-fähiges Self-Hosting-Docker-Bundle** (mit KI-Modus 1 oder 3 und vorinstalliertem DB-Wörterbuch) für datensensible Büros oder Behörden auslieferbar.
 

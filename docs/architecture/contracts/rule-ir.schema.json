@@ -470,7 +470,7 @@
                     "max_building_height_z_raycast",
                     "setback_distance_2d_polygon"
                   ],
-                  "description": "setback_distance_2d_polygon setzt UC-06 Regel 5 um (LBO-Abstandsflaeche max(3.0 m, faktor * H) zur Grundstuecksgrenze; in BASELINE synonym als '2D-Grenzabstand/Baufenster' bezeichnet)."
+                  "description": "setback_distance_2d_polygon setzt UC-06 Regel 5 um (LBO-Abstandsflaeche max(3.0 m, faktor * H) zur Grundstuecksgrenze)."
                 },
                 "min_ratio": { "type": "number", "default": 0.125 },
                 "min_clear_height_m": { "type": "number", "default": 2.40 },

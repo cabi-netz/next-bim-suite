@@ -13,7 +13,7 @@
 
 ## 2. Entscheidung
 1. **12-Factor Dual-Mode Docker-Compose-Stack:**
-   - 6 klar geschnittene Services (`proxy` Caddy, `api`, `worker-tabular`, `worker-occt`, `postgres`, `valkey`), rein über Umgebungsvariablen konfiguriert und mit 3 Ressourcen-Profilen (`local-16g` für 16-GB-Mac/Windows ohne offenes CAD mit `concurrency=1`, Chunk-Streaming & Swapfile-Budget, `vps-24g` für 24 GB / 8 vCPU, `vps-32g` für 32 GB / 8 vCPU) ausgeliefert.
+   - 6 klar geschnittene Services (`proxy` Caddy, `api`, `worker-tabular`, `worker-occt`, `postgres`, `valkey`), rein über Umgebungsvariablen konfiguriert und mit 3 Ressourcen-Profilen (`local-16g` für 16-GB-RAM-Mac/Windows zzgl. SSD-Swapfile ohne offenes CAD mit `concurrency=1` & Chunk-Streaming, `vps-24g` für 24 GB / 8 vCPU, `vps-32g` für 32 GB / 8 vCPU) ausgeliefert.
    - Skalierung von Stufe S (Single EU-VPS ~8 vCPU / 24–32 GB RAM oder Self-Hosting-Bundle) auf Stufe L erfolgt ohne Codeänderung durch Umschalten von `StoragePort` auf EU-S3, Managed PostgreSQL und horizontale Replikation von `worker-occt`.
 2. **Strikte 3-Klassen-Lizenz-Governance & Automatisierter CI-SBOM-Gate:**
    - **Klasse A – Permissiv (`MIT, Apache-2.0, BSD-2/3-Clause, ISC, PostgreSQL, PSF, Zlib`):** Frei einsetzbar (`FastAPI`, `Pydantic`, `Polars`, `Typst`, `React`, `Three.js`, `React Flow`, `TanStack Table`, `PostgreSQL`, `Valkey`, `Caddy`).
