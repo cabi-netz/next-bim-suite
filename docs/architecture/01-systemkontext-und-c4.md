@@ -49,7 +49,7 @@ flowchart TB
 
 ## 2. Laufzeit-Container-Architektur (C4 Level 2)
 
-Derselbe Container-Stack läuft **1:1 lokal (`docker compose up` mit Default-Profil `local-16g` für 16-GB-Mac/Windows-Rechner inkl. Swapfile-Nutzung)** und auf einem **EU-VPS (~8 vCPU, 24–32 GB RAM, Profile `vps-24g` / `vps-32g`)** hinter einem TLS-Reverse-Proxy. Alle C++/OCCT-Geometrieoperationen sind zum Schutz vor Segfaults, Speicherlecks und OOM-Kills in kurzlebige bzw. streng überwachte Worker-Prozesse ausgelagert.
+Derselbe Container-Stack läuft **1:1 lokal (`docker compose up` mit Default-Profil `local-16g` für 16-GB-RAM-Mac/Windows-Rechner zzgl. Swapfile)** und auf einem **EU-VPS (~8 vCPU, 24–32 GB RAM, Profile `vps-24g` / `vps-32g`)** hinter einem TLS-Reverse-Proxy. Alle C++/OCCT-Geometrieoperationen sind zum Schutz vor Segfaults, Speicherlecks und OOM-Kills in kurzlebige bzw. streng überwachte Worker-Prozesse ausgelagert.
 
 ```mermaid
 flowchart LR

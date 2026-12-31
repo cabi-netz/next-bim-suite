@@ -7,7 +7,7 @@
   - `Prototyp-Kern (voll)`: LOIN-Pflicht- & Fremdelementprüfung, semantische Regeln & Standard-IDS-Facetten in Polars, komplexe IDS-Facetten & Konformitätsabnahme via In-Memory-IfcOpenShell-Patcher + `ifctester` (`UC-03`), nachgelagerte DIN-277-Invariantenprüfung (`R/S`-Pflichtmerkmal & `BGF >= sum(NRF)` auf `L2` für `UC-05`), Live-3D-Preview inkl. `PreviewReceipt`.
   - `Prototyp-Kern (Beispiel-Szenario)`:
     - **2-Modell-Hard-Clash (`UC-01`):** `WIP`-Modell gegen übergebene `Shared`-Referenzmodelle im gemeinsamen Koordinatensystem `L0n` mit mm-Toleranz & Durchbruchszonen-Gruppierung.
-    - **5 LBO/B-Plan-Regeln (`UC-06`):** (1) Belichtung `>= 1/8`, (2) Lichte Raumhöhe `>= 2.40 m`, (3) Brüstungshöhe nach Absturzhöhe, (4) Gebäudehöhe via vertikalem **`IfcSite`-Z-Raycast** (+ Fallback `reference_elevation_m`), (5) 2D-Grenzabstand `max(3.0 m, faktor * H)` zur Grundstücksgrenze (in `BASELINE.md` synonym „Grenzabstand/Baufenster“ genannt) inkl. Verknüpfung zum Transparenz-Katalog.
+    - **5 LBO/B-Plan-Regeln (`UC-06`):** (1) Belichtung `>= 1/8`, (2) Lichte Raumhöhe `>= 2.40 m`, (3) Brüstungshöhe nach Absturzhöhe, (4) Gebäudehöhe via vertikalem **`IfcSite`-Z-Raycast** (+ Fallback `reference_elevation_m`), (5) 2D-Grenzabstand `max(3.0 m, faktor * H)` zur Grundstücksgrenze inkl. Verknüpfung zum Transparenz-Katalog.
 - **Erlaubte DAG-Abhängigkeiten (`j < 6`):** `M00`, `M01` (Projektparameter), `M02` (LOIN, `RuleIR`, Transparenz-Katalog), `M03` (`L0`, `L0n`, OCCT-BVH, `terrain_ifcsite.glb`), `M04` (`L1`), `M05` (`L2`).
 - **Explizite Nicht-Ziele:** Verwaltet keinen Issue-Status (`M08`), entscheidet keine CDE-Übergänge (`M07`) und verändert niemals den `L0`-IFC-Blob auf Disk.
 

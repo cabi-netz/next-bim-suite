@@ -18,7 +18,7 @@
    - **Eigene Rust/PyO3-Crates werden im Prototyp NICHT vorab gebaut**, sondern erst nach dem Benchmark in `MS-6` (`OPN-01`) punktuell ergänzt, falls ein konkreter Hot-Loop außerhalb von Polars/OCCT nachweislich limitiert.
 3. **Zwei getrennte Worker-Pools über `Valkey`:**
    - `worker-tabular`: Python/Polars/Typst/OpenCDE-Hintergrundjobs.
-   - `worker-occt`: Prozessisolierte `IfcOpenShell / OCCT / ifctester / bcf`-Worker mit 3 Ressourcen-Profilen (`local-16g` für 16-GB-Mac/Windows ohne offenes CAD: `concurrency=1`, geschossweises Chunk-Streaming, `8 GiB` RAM + Swapfile-Budget bis `20 GiB` ohne `RLIMIT_AS`; `vps-24g`: `11 GiB`; `vps-32g`: `14 GiB`), Einzel-Bauteil-Timeout (`90 s`), Job-Timeout und Prozess-Recycling (`max_tasks_per_child = 25`).
+   - `worker-occt`: Prozessisolierte `IfcOpenShell / OCCT / ifctester / bcf`-Worker mit 3 Ressourcen-Profilen (`local-16g` für 16-GB-RAM-Mac/Windows zzgl. SSD-Swapfile ohne offenes CAD: `concurrency=1`, geschossweises Chunk-Streaming, Cgroup `8 GiB` RAM zzgl. bis zu `12 GiB` Swapfile = `memswap_limit 20 GiB` ohne `RLIMIT_AS`; `vps-24g`: `11 GiB`; `vps-32g`: `14 GiB`), Einzel-Bauteil-Timeout (`90 s`), Job-Timeout und Prozess-Recycling (`max_tasks_per_child = 25`).
 
 ## 3. Verworfene Alternativen
 | Alternative | Grund der Ablehnung |
